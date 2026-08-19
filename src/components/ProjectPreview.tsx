@@ -1,0 +1,60 @@
+import { PlayCircle, Search } from "lucide-react";
+import { useForge } from "@/store/forge-store";
+
+export function ProjectPreview() {
+  const { projectName, runStatus } = useForge();
+
+  return (
+    <section className="panel overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border p-4">
+        <h2 className="text-sm font-semibold">Project Preview</h2>
+        <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-glow">
+          <PlayCircle className="size-4" /> Live Preview
+        </button>
+      </div>
+
+      <div className="m-4 overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <p className="text-sm font-bold">{projectName || "preview"}</p>
+          <div className="hidden gap-3 text-[11px] text-muted-foreground sm:flex">
+            <span>Home</span>
+            <span>Features</span>
+            <span>Pricing</span>
+            <span>Account</span>
+          </div>
+        </div>
+        <div className="grid gap-4 p-5 sm:grid-cols-[1.2fr_1fr] sm:items-center">
+          <div>
+            <p className="text-xl font-extrabold leading-tight sm:text-2xl">
+              Ship your product,
+              <br /> built by agents
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {runStatus === "idle"
+                ? "Describe an idea to see a generated preview here."
+                : "Preview updates as the frontend agent writes screens."}
+            </p>
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-background p-1.5">
+              <Search className="ml-1 size-3.5 text-muted-foreground" />
+              <span className="flex-1 text-[11px] text-muted-foreground">Search anything…</span>
+              <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+                Search
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-16 rounded-lg border border-border"
+                style={{
+                  background: `linear-gradient(135deg, oklch(0.4 ${0.08 + i * 0.03} ${260 + i * 25}), oklch(0.26 0.02 265))`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

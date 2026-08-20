@@ -52,7 +52,7 @@ function DeploymentsPage() {
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               {projects.length
-                ? `${projects.length} build(s) available · latest: ${projects[0].name}`
+                ? `${projects.length} build(s) available · latest: ${projects[0]?.name ?? "—"}`
                 : "No builds yet"}
             </p>
           </section>

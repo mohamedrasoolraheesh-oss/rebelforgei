@@ -163,40 +163,47 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
     setProjects((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  // Simulation ticker
+  // Simulation ticker — side effects stay outside state updaters so a
+  // double-invoked render never duplicates logs or files.
+  const agentsRef = useRef(agents);
+  agentsRef.current = agents;
+
   useEffect(() => {
     if (runStatus !== "running") return;
     const interval = window.setInterval(() => {
-      setAgents((prev) => {
-        const next = prev.map((a) => ({ ...a }));
-        const current = next.find((a) => a.status !== "done");
-        if (!current) return prev;
-        const def = AGENTS.find((d) => d.key === current.key)!;
-        if (current.status === "pending") {
-          current.status = "running";
-          pushLog(def.name, def.activity.replace("...", " started"));
+      const prev = agentsRef.current;
+      const next = prev.map((a) => ({ ...a }));
+      const current = next.find((a) => a.status !== "done");
+      if (!current) return;
+      const def = AGENTS.find((d) => d.key === current.key)!;
+      const justStarted = current.status === "pending";
+      if (justStarted) current.status = "running";
+      current.progress = Math.min(100, current.progress + 12 + Math.random() * 22);
+      const justFinished = current.progress >= 100;
+      if (justFinished) {
+        current.status = "done";
+        current.progress = 100;
+      }
+      agentsRef.current = next;
+      setAgents(next);
+
+      if (justStarted) pushLog(def.name, def.activity.replace("...", " started"));
+      if (justFinished) {
+        pushLog(def.name, def.doneMessage);
+        if (def.files.length) {
+          setFiles((prevFiles) => [
+            ...def.files.map((f) => ({
+              id: uid(),
+              name: f.name,
+              path: f.path,
+              kind: f.kind,
+              createdAt: Date.now(),
+            })),
+            ...prevFiles,
+          ]);
         }
-        current.progress = Math.min(100, current.progress + 12 + Math.random() * 22);
-        if (current.progress >= 100) {
-          current.status = "done";
-          current.progress = 100;
-          pushLog(def.name, def.doneMessage);
-          if (def.files.length) {
-            setFiles((prevFiles) => [
-              ...def.files.map((f) => ({
-                id: uid(),
-                name: f.name,
-                path: f.path,
-                kind: f.kind,
-                createdAt: Date.now(),
-              })),
-              ...prevFiles,
-            ]);
-          }
-          setCredits((c) => Math.max(0, c - 340));
-        }
-        return next;
-      });
+        setCredits((c) => Math.max(0, c - 340));
+      }
     }, 500);
     return () => window.clearInterval(interval);
   }, [runStatus, pushLog]);

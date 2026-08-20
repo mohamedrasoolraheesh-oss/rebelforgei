@@ -163,10 +163,9 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
     setProjects((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  // Simulation ticker — side effects stay outside state updaters so a
-  // double-invoked render never duplicates logs or files.
-  const agentsRef = useRef(agents);
-  agentsRef.current = agents;
+  // Simulation ticker — the authoritative run state lives in this ref (never
+  // re-synced from render) so logs and files are emitted exactly once.
+  const agentsRef = useRef<AgentState[]>(initialAgents());
 
   useEffect(() => {
     if (runStatus !== "running") return;

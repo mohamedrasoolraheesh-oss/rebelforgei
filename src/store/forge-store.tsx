@@ -129,7 +129,8 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       activeProjectId.current = id;
       setPrompt(text);
       setProjectName(name);
-      setAgents(initialAgents());
+      agentsRef.current = initialAgents();
+      setAgents(agentsRef.current);
       setFiles([]);
       setLogs([
         { id: uid(), time: timestamp(), agent: "System", message: `Run started for ${name}` },
@@ -150,7 +151,8 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => {
     activeProjectId.current = null;
     setRunStatus("idle");
-    setAgents(initialAgents());
+    agentsRef.current = initialAgents();
+    setAgents(agentsRef.current);
     setLogs([]);
     setFiles([]);
     setProjectName("");

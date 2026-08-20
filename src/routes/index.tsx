@@ -31,7 +31,7 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const { start, runStatus, togglePause, reset, stats } = useForge();
-  const [draft, setDraft] = useState(TEMPLATES[0].prompt);
+  const [draft, setDraft] = useState(TEMPLATES[0]?.prompt ?? "");
 
   const generate = () => {
     if (!draft.trim()) {

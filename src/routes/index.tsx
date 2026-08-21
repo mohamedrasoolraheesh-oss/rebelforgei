@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Image, Link2, Paperclip, Pause, Play, RotateCcw, Sparkles, Plus } from "lucide-react";
-import { useState } from "react";
+import { Pause, Play, RotateCcw, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { AgentWorkflow } from "@/components/AgentWorkflow";
@@ -8,7 +8,7 @@ import { LiveOutput } from "@/components/LiveOutput";
 import { GeneratedFiles } from "@/components/GeneratedFiles";
 import { ProjectPreview } from "@/components/ProjectPreview";
 import { TEMPLATES, TOTAL_TASKS } from "@/lib/forge-data";
-import { useForge } from "@/store/forge-store";
+import { CREDITS_PER_RUN, useForge } from "@/store/forge-store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,17 +29,31 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
+const MAX_PROMPT = 2000;
+
 function Dashboard() {
-  const { start, runStatus, togglePause, reset, stats } = useForge();
+  const { start, runStatus, togglePause, reset, stats, prompt, hydrated, credits, settings } =
+    useForge();
   const [draft, setDraft] = useState(TEMPLATES[0]?.prompt ?? "");
+  const [touched, setTouched] = useState(false);
+
+  // Restore the prompt of a run recovered from a previous session, unless the
+  // user has already started typing.
+  useEffect(() => {
+    if (hydrated && prompt && !touched) setDraft(prompt);
+  }, [hydrated, prompt, touched]);
+
+  const running = runStatus === "running";
+  const insufficient = credits < CREDITS_PER_RUN;
+  const tooShort = draft.trim().length < 10;
 
   const generate = () => {
-    if (!draft.trim()) {
-      toast.error("Describe your project first");
+    const result = start(draft);
+    if (!result.ok) {
+      toast.error(result.error);
       return;
     }
-    start(draft);
-    toast.success("Agents dispatched — build started");
+    toast.success("Agents dispatched", { description: `Stack: ${settings.stack}` });
   };
 
   return (
@@ -50,78 +64,109 @@ function Dashboard() {
             <div>
               <h2 className="text-2xl font-bold">New Project</h2>
               <p className="text-sm text-muted-foreground">
-                Describe your idea and AI agents will build it for you
+                Describe your idea and the agent pipeline will run it end to end
               </p>
             </div>
-            <div className="flex gap-2">
-              {runStatus !== "idle" && (
-                <>
-                  <button
-                    onClick={togglePause}
-                    disabled={runStatus === "completed"}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-40"
-                  >
-                    {runStatus === "paused" ? <Play className="size-4" /> : <Pause className="size-4" />}
-                    {runStatus === "paused" ? "Resume" : "Pause"}
-                  </button>
-                  <button
-                    onClick={reset}
-                    className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
-                  >
-                    <RotateCcw className="size-4" /> Reset
-                  </button>
-                </>
-              )}
-              <button
-                onClick={generate}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
-              >
-                <Plus className="size-4" /> New Project
-              </button>
-            </div>
+            {runStatus !== "idle" && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  disabled={runStatus === "completed"}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {runStatus === "paused" ? (
+                    <Play className="size-4" />
+                  ) : (
+                    <Pause className="size-4" />
+                  )}
+                  {runStatus === "paused" ? "Resume" : "Pause"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    toast.success("Run cleared");
+                  }}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+                >
+                  <RotateCcw className="size-4" /> Reset
+                </button>
+              </div>
+            )}
           </div>
 
-          <section className="panel p-4">
-            <p className="text-sm font-medium text-muted-foreground">Describe your project…</p>
-            <div className="mt-3 rounded-xl border border-border bg-surface p-3">
+          <form
+            className="panel p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              generate();
+            }}
+          >
+            <label htmlFor="project-prompt" className="text-sm font-medium text-muted-foreground">
+              Describe your project
+            </label>
+            <div className="mt-3 rounded-xl border border-border bg-surface p-3 focus-within:ring-2 focus-within:ring-ring">
               <textarea
+                id="project-prompt"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                maxLength={MAX_PROMPT}
+                onChange={(e) => {
+                  setTouched(true);
+                  setDraft(e.target.value);
+                }}
                 rows={3}
                 placeholder="Build a food delivery app with customer, restaurant and delivery panels…"
                 className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
-              <div className="mt-3 flex items-center justify-between">
-                <div className="flex gap-3 text-muted-foreground">
-                  <Paperclip className="size-4" />
-                  <Link2 className="size-4" />
-                  <Image className="size-4" />
-                </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {draft.trim().length}/{MAX_PROMPT} characters · {CREDITS_PER_RUN.toLocaleString()}{" "}
+                  credits per run
+                </p>
                 <button
-                  onClick={generate}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
+                  type="submit"
+                  disabled={running || tooShort || insufficient}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Sparkles className="size-4" /> Generate
+                  <Sparkles className="size-4" />
+                  {running ? "Building…" : "Generate"}
                 </button>
               </div>
             </div>
+            {insufficient ? (
+              <p className="mt-2 text-xs text-destructive">
+                Not enough credits for a full run ({credits.toLocaleString()} left).
+              </p>
+            ) : tooShort ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Add at least 10 characters to start a run.
+              </p>
+            ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
               {TEMPLATES.map((t) => (
                 <button
                   key={t.title}
-                  onClick={() => setDraft(t.prompt)}
-                  className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  type="button"
+                  onClick={() => {
+                    setTouched(true);
+                    setDraft(t.prompt);
+                  }}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 >
                   {t.title}
                 </button>
               ))}
             </div>
-          </section>
+          </form>
 
           <AgentWorkflow />
           <LiveOutput />
 
-          <section className="panel grid grid-cols-2 divide-border sm:grid-cols-5 sm:divide-x">
+          <section
+            aria-label="Task statistics"
+            className="panel grid grid-cols-2 divide-border sm:grid-cols-5 sm:divide-x"
+          >
             <Stat label="Total Tasks" value={TOTAL_TASKS} />
             <Stat label="Completed" value={stats.completed} tone="text-success" />
             <Stat label="In Progress" value={stats.running} tone="text-warning" />
@@ -136,24 +181,6 @@ function Dashboard() {
         <div className="min-w-0 space-y-6">
           <ProjectPreview />
           <GeneratedFiles limit={7} />
-          <section className="panel p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">GitHub Integration</h2>
-              <button
-                onClick={() => toast.success("Repository connected")}
-                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary"
-              >
-                Connect
-              </button>
-            </div>
-            <p className="mt-3 text-sm font-medium">forgeai/generated-app</p>
-            <p className="text-xs text-muted-foreground">AI generated project repository</p>
-            <div className="mt-3 flex gap-4 text-xs text-muted-foreground">
-              <span>main</span>
-              <span>0 stars</span>
-              <span>Updated just now</span>
-            </div>
-          </section>
         </div>
       </div>
     </AppShell>
@@ -172,6 +199,11 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 function ProgressRing({ value }: { value: number }) {
   return (
     <div
+      role="progressbar"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label="Overall build progress"
       className="grid size-14 shrink-0 place-items-center rounded-full"
       style={{
         background: `conic-gradient(var(--color-primary) ${value * 3.6}deg, var(--color-secondary) 0deg)`,

@@ -180,7 +180,8 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                     <ul className="mt-2 space-y-2">
                       {recent.map((l) => (
                         <li key={l.id} className="text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">{l.agent}</span> · {l.message}
+                          <span className="font-medium text-foreground">{l.agent}</span> ·{" "}
+                          {l.message}
                         </li>
                       ))}
                     </ul>

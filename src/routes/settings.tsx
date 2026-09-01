@@ -35,9 +35,7 @@ function SettingsPage() {
   }, [hydrated, settings]);
 
   const dirty =
-    stack !== settings.stack ||
-    concurrency !== settings.concurrency ||
-    notify !== settings.notify;
+    stack !== settings.stack || concurrency !== settings.concurrency || notify !== settings.notify;
 
   return (
     <AppShell title="Settings">

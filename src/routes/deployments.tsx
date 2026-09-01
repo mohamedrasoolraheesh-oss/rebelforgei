@@ -14,7 +14,10 @@ export const Route = createFileRoute("/deployments")({
         content: "Review completed builds and their target environments in ForgeAI.",
       },
       { property: "og:title", content: "Deployments — ForgeAI" },
-      { property: "og:description", content: "Track which agent-built projects are ready to ship." },
+      {
+        property: "og:description",
+        content: "Track which agent-built projects are ready to ship.",
+      },
     ],
   }),
   component: DeploymentsPage,

@@ -14,7 +14,10 @@ export const Route = createFileRoute("/projects")({
         content: "Every project your ForgeAI agents have built, with status and file counts.",
       },
       { property: "og:title", content: "Projects — ForgeAI" },
-      { property: "og:description", content: "Track every AI-generated project build in one place." },
+      {
+        property: "og:description",
+        content: "Track every AI-generated project build in one place.",
+      },
     ],
   }),
   component: ProjectsPage,

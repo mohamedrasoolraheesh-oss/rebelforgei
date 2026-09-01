@@ -11,7 +11,8 @@ export const Route = createFileRoute("/chat")({
       { title: "Build assistant — ForgeAI" },
       {
         name: "description",
-        content: "Ask the ForgeAI build assistant about run status, files, credits and deployments.",
+        content:
+          "Ask the ForgeAI build assistant about run status, files, credits and deployments.",
       },
       { property: "og:title", content: "Build assistant — ForgeAI" },
       { property: "og:description", content: "Answers drawn from your current build state." },
@@ -62,7 +63,11 @@ function ChatPage() {
         <p className="mb-3 rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
           Rule-based assistant — it reads your build state and does not call a language model.
         </p>
-        <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto scroll-slim" aria-live="polite">
+        <div
+          ref={listRef}
+          className="flex-1 space-y-3 overflow-y-auto scroll-slim"
+          aria-live="polite"
+        >
           {messages.map((m) => (
             <div
               key={m.id}

@@ -134,8 +134,7 @@ function projectNameFrom(prompt: string) {
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
     .filter(
-      (w) =>
-        w.length > 3 && !["build", "with", "using", "make", "that", "application"].includes(w),
+      (w) => w.length > 3 && !["build", "with", "using", "make", "that", "application"].includes(w),
     )
     .slice(0, 3);
   return words.length ? words.join("-") + "-app" : "new-project";
@@ -391,7 +390,9 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
     const id = activeProjectId.current;
     if (!id) return;
     setProjects((prev) =>
-      prev.map((p) => (p.id === id && p.files !== files.length ? { ...p, files: files.length } : p)),
+      prev.map((p) =>
+        p.id === id && p.files !== files.length ? { ...p, files: files.length } : p,
+      ),
     );
   }, [files.length]);
 

@@ -6,9 +6,15 @@ export const Route = createFileRoute("/files")({
   head: () => ({
     meta: [
       { title: "Code Explorer — ForgeAI" },
-      { name: "description", content: "Browse and filter every file the ForgeAI agents generated for your project." },
+      {
+        name: "description",
+        content: "Browse and filter every file the ForgeAI agents generated for your project.",
+      },
       { property: "og:title", content: "Code Explorer — ForgeAI" },
-      { property: "og:description", content: "Browse generated frontend, backend, database, docs and test files." },
+      {
+        property: "og:description",
+        content: "Browse generated frontend, backend, database, docs and test files.",
+      },
     ],
   }),
   component: FilesPage,

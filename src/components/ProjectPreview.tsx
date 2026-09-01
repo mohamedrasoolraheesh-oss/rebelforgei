@@ -1,21 +1,32 @@
 import { PlayCircle, Search } from "lucide-react";
+import { toast } from "sonner";
 import { useForge } from "@/store/forge-store";
 
 export function ProjectPreview() {
   const { projectName, runStatus } = useForge();
+  const ready = runStatus === "completed";
 
   return (
     <section className="panel overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border p-4">
+      <div className="flex items-center justify-between gap-3 border-b border-border p-4">
         <h2 className="text-sm font-semibold">Project Preview</h2>
-        <button className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-glow">
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={() =>
+            toast.info("Preview is a mockup", {
+              description: "Running generated code needs a build backend, which isn't connected.",
+            })
+          }
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
+        >
           <PlayCircle className="size-4" /> Live Preview
         </button>
       </div>
 
       <div className="m-4 overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <p className="text-sm font-bold">{projectName || "preview"}</p>
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <p className="truncate text-sm font-bold">{projectName || "preview"}</p>
           <div className="hidden gap-3 text-[11px] text-muted-foreground sm:flex">
             <span>Home</span>
             <span>Features</span>
@@ -24,7 +35,7 @@ export function ProjectPreview() {
           </div>
         </div>
         <div className="grid gap-4 p-5 sm:grid-cols-[1.2fr_1fr] sm:items-center">
-          <div>
+          <div className="min-w-0">
             <p className="text-xl font-extrabold leading-tight sm:text-2xl">
               Ship your product,
               <br /> built by agents
@@ -32,17 +43,21 @@ export function ProjectPreview() {
             <p className="mt-2 text-xs text-muted-foreground">
               {runStatus === "idle"
                 ? "Describe an idea to see a generated preview here."
-                : "Preview updates as the frontend agent writes screens."}
+                : ready
+                  ? "Mockup of the generated frontend for this run."
+                  : "Preview fills in as the frontend agent reports screens."}
             </p>
             <div className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-background p-1.5">
-              <Search className="ml-1 size-3.5 text-muted-foreground" />
-              <span className="flex-1 text-[11px] text-muted-foreground">Search anything…</span>
+              <Search className="ml-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+                Search anything…
+              </span>
               <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
                 Search
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2" aria-hidden>
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}

@@ -82,7 +82,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "ForgeAI — AI agents that build complete software" },
       {
         name: "description",
-        content: "ForgeAI turns a single prompt into a complete, tested and deployable software project.",
+        content:
+          "ForgeAI turns a single prompt into a complete, tested and deployable software project.",
       },
       { name: "author", content: "ForgeAI" },
       { property: "og:type", content: "website" },

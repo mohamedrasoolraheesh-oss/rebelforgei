@@ -126,7 +126,7 @@ function Dashboard() {
                 </p>
                 <button
                   type="submit"
-                  disabled={running || tooShort || insufficient}
+                  disabled={!hydrated || running || tooShort || insufficient}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Sparkles className="size-4" />

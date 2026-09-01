@@ -1,13 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { STACK_OPTIONS, useForge } from "@/store/forge-store";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Settings — ForgeAI" },
-      { name: "description", content: "Configure agent concurrency, default stack and notification preferences for ForgeAI." },
+      {
+        name: "description",
+        content:
+          "Configure agent concurrency, default stack and notification preferences for ForgeAI.",
+      },
       { property: "og:title", content: "Settings — ForgeAI" },
       { property: "og:description", content: "Tune how your AI agents build software." },
     ],
@@ -16,58 +21,101 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
-  const [stack, setStack] = useState("React + FastAPI + PostgreSQL");
-  const [concurrency, setConcurrency] = useState(3);
-  const [notify, setNotify] = useState(true);
+  const { settings, saveSettings, hydrated } = useForge();
+  const [stack, setStack] = useState(settings.stack);
+  const [concurrency, setConcurrency] = useState(settings.concurrency);
+  const [notify, setNotify] = useState(settings.notify);
+
+  // Adopt stored settings once hydration finishes.
+  useEffect(() => {
+    if (!hydrated) return;
+    setStack(settings.stack);
+    setConcurrency(settings.concurrency);
+    setNotify(settings.notify);
+  }, [hydrated, settings]);
+
+  const dirty =
+    stack !== settings.stack || concurrency !== settings.concurrency || notify !== settings.notify;
 
   return (
     <AppShell title="Settings">
       <div className="mx-auto max-w-2xl space-y-4">
-        <h2 className="text-2xl font-bold">Settings</h2>
+        <div>
+          <h2 className="text-2xl font-bold">Settings</h2>
+          <p className="text-sm text-muted-foreground">
+            Saved in this browser and applied to the next run.
+          </p>
+        </div>
 
-        <section className="panel space-y-4 p-4">
-          <label className="block">
-            <span className="text-sm font-medium">Default stack</span>
+        <form
+          className="panel space-y-5 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveSettings({ stack, concurrency, notify });
+            toast.success("Settings saved");
+          }}
+        >
+          <div>
+            <label htmlFor="stack" className="text-sm font-medium">
+              Default stack
+            </label>
             <select
+              id="stack"
               value={stack}
               onChange={(e) => setStack(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="mt-2 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
             >
-              <option>React + FastAPI + PostgreSQL</option>
-              <option>Next.js + Node.js + MySQL</option>
-              <option>React Native + Go + Redis</option>
+              {STACK_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
             </select>
-          </label>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Recorded on every project a run creates.
+            </p>
+          </div>
 
-          <label className="block">
-            <span className="text-sm font-medium">Agent concurrency: {concurrency}</span>
+          <div>
+            <label htmlFor="concurrency" className="text-sm font-medium">
+              Agent concurrency: {concurrency}
+            </label>
             <input
+              id="concurrency"
               type="range"
               min={1}
               max={6}
+              step={1}
               value={concurrency}
               onChange={(e) => setConcurrency(Number(e.target.value))}
               className="mt-2 w-full accent-[var(--color-primary)]"
             />
-          </label>
+            <p className="mt-1 text-xs text-muted-foreground">
+              How many agents advance per tick — higher finishes runs faster.
+            </p>
+          </div>
 
-          <label className="flex items-center justify-between">
-            <span className="text-sm font-medium">Email me when a build finishes</span>
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor="notify" className="text-sm font-medium">
+              Toast me when a build finishes
+            </label>
             <input
+              id="notify"
               type="checkbox"
               checked={notify}
               onChange={(e) => setNotify(e.target.checked)}
-              className="size-4 accent-[var(--color-primary)]"
+              className="size-5 accent-[var(--color-primary)]"
             />
-          </label>
+          </div>
 
           <button
-            onClick={() => toast.success("Settings saved")}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
+            type="submit"
+            disabled={!hydrated || !dirty}
+            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Save changes
+            {dirty ? "Save changes" : "Saved"}
           </button>
-        </section>
+        </form>
       </div>
     </AppShell>
   );

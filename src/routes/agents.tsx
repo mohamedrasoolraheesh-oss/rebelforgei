@@ -8,7 +8,10 @@ export const Route = createFileRoute("/agents")({
   head: () => ({
     meta: [
       { title: "Agent Monitor — ForgeAI" },
-      { name: "description", content: "Live status, progress and logs for all twelve ForgeAI build agents." },
+      {
+        name: "description",
+        content: "Live status, progress and logs for all twelve ForgeAI build agents.",
+      },
       { property: "og:title", content: "Agent Monitor — ForgeAI" },
       { property: "og:description", content: "Watch every AI agent's progress in real time." },
     ],
@@ -25,7 +28,8 @@ function AgentsPage() {
         <div>
           <h2 className="text-2xl font-bold">Agent Monitor</h2>
           <p className="text-sm text-muted-foreground">
-            Run status: <span className="text-foreground">{runStatus}</span> · {stats.progress}% complete
+            Run status: <span className="text-foreground">{runStatus}</span> · {stats.progress}%
+            complete
           </p>
         </div>
       </div>

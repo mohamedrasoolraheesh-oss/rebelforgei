@@ -2,20 +2,20 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   Boxes,
-  ChevronDown,
   FileCode2,
   Github,
   LayoutGrid,
+  Menu,
   MessageSquare,
   Radar,
   Rocket,
   Settings,
   Sparkles,
-  Star,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { useForge } from "@/store/forge-store";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CREDITS_LIMIT, useForge } from "@/store/forge-store";
 import { cn } from "@/lib/utils";
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
@@ -29,26 +29,57 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
 ];
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
-  const { credits, projects } = useForge();
+  const { credits, projects, logs } = useForge();
   const [open, setOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  // Escape closes whichever overlay is open; click-outside closes the panel.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      setNotifOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, []);
+
+  const recent = logs.slice(-6).reverse();
 
   return (
     <div className="min-h-screen bg-background lg:flex">
       <aside
+        aria-label="Main navigation"
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform lg:static lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <div className="flex items-center gap-3 border-b border-border px-5 py-5">
-          <div className="grid size-10 place-items-center rounded-xl bg-primary shadow-glow">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary shadow-glow">
             <Sparkles className="size-5 text-primary-foreground" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-lg font-bold leading-none">ForgeAI</p>
-            <p className="text-xs text-muted-foreground">AI Software Company</p>
+            <p className="truncate text-xs text-muted-foreground">Agent build console</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close menu"
+            className="ml-auto rounded-lg p-2 text-muted-foreground hover:text-foreground lg:hidden"
+          >
+            <X className="size-4" />
+          </button>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3 scroll-slim">
@@ -59,14 +90,15 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 key={item.to}
                 to={item.to}
                 onClick={() => setOpen(false)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-primary text-primary-foreground shadow-glow"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                <item.icon className="size-4" />
+                <item.icon className="size-4 shrink-0" />
                 {item.label}
               </Link>
             );
@@ -74,24 +106,26 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         </nav>
 
         <div className="m-3 rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Usage</p>
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-              Pro Plan
-            </span>
-          </div>
-          <Meter label="Projects" value={`${projects.length} / 20`} pct={(projects.length / 20) * 100} />
+          <p className="text-sm font-semibold">Usage</p>
+          <Meter
+            label="Projects"
+            value={`${projects.length}`}
+            pct={Math.min(100, projects.length * 5)}
+          />
           <Meter
             label="AI Credits"
-            value={`${credits.toLocaleString()} / 100K`}
-            pct={(credits / 100000) * 100}
+            value={`${credits.toLocaleString()} / ${(CREDITS_LIMIT / 1000).toFixed(0)}K`}
+            pct={(credits / CREDITS_LIMIT) * 100}
           />
-          <Meter label="Storage" value="12.4 GB / 50 GB" pct={24.8} />
+          <p className="mt-3 text-[11px] leading-4 text-muted-foreground">
+            Usage is tracked locally in this browser.
+          </p>
         </div>
       </aside>
 
       {open && (
         <button
+          type="button"
           aria-label="Close menu"
           onClick={() => setOpen(false)}
           className="fixed inset-0 z-30 bg-background/70 lg:hidden"
@@ -99,40 +133,74 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-border bg-surface/90 px-4 py-3.5 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-surface/90 px-4 py-3.5 backdrop-blur lg:px-6">
           <button
+            type="button"
             onClick={() => setOpen(true)}
             className="rounded-lg border border-border p-2 text-muted-foreground lg:hidden"
             aria-label="Open menu"
+            aria-expanded={open}
           >
-            <LayoutGrid className="size-4" />
+            <Menu className="size-4" />
           </button>
-          <h1 className="truncate text-sm font-medium text-muted-foreground sm:text-base">{title}</h1>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <h1 className="min-w-0 truncate text-sm font-medium text-muted-foreground sm:text-base">
+            {title}
+          </h1>
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <a
-              href="https://github.com"
+              href="https://github.com/lovable-dev"
               target="_blank"
-              rel="noreferrer"
-              className="hidden items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary sm:flex"
+              rel="noreferrer noopener"
+              className="hidden items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary lg:flex"
             >
-              <Github className="size-4" /> Star on GitHub
+              <Github className="size-4" /> GitHub
             </a>
-            <button className="relative rounded-lg p-2 text-muted-foreground hover:text-foreground" aria-label="Notifications">
-              <Bell className="size-5" />
-              <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-                3
-              </span>
-            </button>
-            <div className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3">
-              <span className="grid size-8 place-items-center rounded-full bg-warning text-sm font-bold text-background">
-                A
-              </span>
-              <div className="hidden text-left leading-tight sm:block">
-                <p className="text-sm font-semibold">Aman Verma</p>
-                <p className="text-xs text-muted-foreground">Pro Plan</p>
-              </div>
-              <ChevronDown className="size-4 text-muted-foreground" />
+
+            <div className="relative" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative rounded-lg p-2 text-muted-foreground hover:text-foreground"
+                aria-label={`Activity (${recent.length} recent events)`}
+                aria-expanded={notifOpen}
+              >
+                <Bell className="size-5" />
+                {recent.length > 0 && (
+                  <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+                    {recent.length}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-3 shadow-lg">
+                  <p className="text-xs font-semibold">Recent activity</p>
+                  {recent.length === 0 ? (
+                    <p className="mt-2 text-xs text-muted-foreground">No activity yet.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {recent.map((l) => (
+                        <li key={l.id} className="text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">{l.agent}</span> · {l.message}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
+
+            <Link
+              to="/settings"
+              className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3 transition-colors hover:bg-secondary"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warning text-sm font-bold text-background">
+                F
+              </span>
+              <span className="hidden text-left leading-tight sm:block">
+                <span className="block text-sm font-semibold">Local workspace</span>
+                <span className="block text-xs text-muted-foreground">Settings</span>
+              </span>
+            </Link>
           </div>
         </header>
 
@@ -145,7 +213,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 function Meter({ label, value, pct }: { label: string; value: string; pct: number }) {
   return (
     <div className="mt-3">
-      <div className="flex justify-between text-xs">
+      <div className="flex justify-between gap-2 text-xs">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium">{value}</span>
       </div>
@@ -157,8 +225,4 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
       </div>
     </div>
   );
-}
-
-export function StarBadge() {
-  return <Star className="size-4" />;
 }

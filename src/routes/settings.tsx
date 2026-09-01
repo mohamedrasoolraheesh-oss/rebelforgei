@@ -110,7 +110,7 @@ function SettingsPage() {
 
           <button
             type="submit"
-            disabled={!dirty}
+            disabled={!hydrated || !dirty}
             className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
           >
             {dirty ? "Save changes" : "Saved"}

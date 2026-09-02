@@ -1,28 +1,60 @@
-import { PlayCircle, Search } from "lucide-react";
-import { toast } from "sonner";
+import { PlayCircle, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForge } from "@/store/forge-store";
 
 export function ProjectPreview() {
   const { projectName, runStatus } = useForge();
   const ready = runStatus === "completed";
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
 
   return (
     <section className="panel overflow-hidden">
+      {expanded && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full screen project preview"
+          className="fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur"
+        >
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 pb-3">
+            <p className="truncate text-sm font-semibold">
+              {projectName || "preview"} · full screen preview
+            </p>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-label="Close preview"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+            >
+              <X className="size-4" /> Close
+            </button>
+          </div>
+          <div className="mx-auto w-full max-w-5xl flex-1 overflow-auto rounded-xl border border-border bg-surface">
+            <Mockup projectName={projectName} runStatus={runStatus} ready={ready} large />
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 border-b border-border p-4">
         <h2 className="text-sm font-semibold">Project Preview</h2>
         <button
           type="button"
           disabled={!ready}
-          onClick={() =>
-            toast.info("Preview is a mockup", {
-              description: "Running generated code needs a build backend, which isn't connected.",
-            })
-          }
+          onClick={() => setExpanded(true)}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
         >
           <PlayCircle className="size-4" /> Live Preview
         </button>
       </div>
+
 
       <div className="m-4 overflow-hidden rounded-xl border border-border bg-surface">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">

@@ -55,53 +55,77 @@ export function ProjectPreview() {
         </button>
       </div>
 
-
       <div className="m-4 overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <p className="truncate text-sm font-bold">{projectName || "preview"}</p>
-          <div className="hidden gap-3 text-[11px] text-muted-foreground sm:flex">
-            <span>Home</span>
-            <span>Features</span>
-            <span>Pricing</span>
-            <span>Account</span>
-          </div>
-        </div>
-        <div className="grid gap-4 p-5 sm:grid-cols-[1.2fr_1fr] sm:items-center">
-          <div className="min-w-0">
-            <p className="text-xl font-extrabold leading-tight sm:text-2xl">
-              Ship your product,
-              <br /> built by agents
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {runStatus === "idle"
-                ? "Describe an idea to see a generated preview here."
-                : ready
-                  ? "Mockup of the generated frontend for this run."
-                  : "Preview fills in as the frontend agent reports screens."}
-            </p>
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-background p-1.5">
-              <Search className="ml-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-                Search anything…
-              </span>
-              <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
-                Search
-              </span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2" aria-hidden>
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-16 rounded-lg border border-border"
-                style={{
-                  background: `linear-gradient(135deg, oklch(0.4 ${0.08 + i * 0.03} ${260 + i * 25}), oklch(0.26 0.02 265))`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
+        <Mockup projectName={projectName} runStatus={runStatus} ready={ready} />
       </div>
     </section>
   );
 }
+
+function Mockup({
+  projectName,
+  runStatus,
+  ready,
+  large = false,
+}: {
+  projectName: string;
+  runStatus: string;
+  ready: boolean;
+  large?: boolean;
+}) {
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <p className="truncate text-sm font-bold">{projectName || "preview"}</p>
+        <div className="hidden gap-3 text-[11px] text-muted-foreground sm:flex">
+          <span>Home</span>
+          <span>Features</span>
+          <span>Pricing</span>
+          <span>Account</span>
+        </div>
+      </div>
+      <div className="grid gap-4 p-5 sm:grid-cols-[1.2fr_1fr] sm:items-center">
+        <div className="min-w-0">
+          <p
+            className={
+              large
+                ? "text-3xl font-extrabold leading-tight sm:text-5xl"
+                : "text-xl font-extrabold leading-tight sm:text-2xl"
+            }
+          >
+            Ship your product,
+            <br /> built by agents
+          </p>
+          <p className={`mt-2 text-muted-foreground ${large ? "text-sm" : "text-xs"}`}>
+            {runStatus === "idle"
+              ? "Describe an idea to see a generated preview here."
+              : ready
+                ? "Mockup of the generated frontend for this run."
+                : "Preview fills in as the frontend agent reports screens."}
+          </p>
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-background p-1.5">
+            <Search className="ml-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+              Search anything…
+            </span>
+            <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+              Search
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className={`rounded-lg border border-border ${large ? "h-32 sm:h-40" : "h-16"}`}
+              style={{
+                background: `linear-gradient(135deg, oklch(0.4 ${0.08 + i * 0.03} ${260 + i * 25}), oklch(0.26 0.02 265))`,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+

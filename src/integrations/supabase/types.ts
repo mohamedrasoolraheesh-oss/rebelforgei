@@ -14,7 +14,219 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      deployments: {
+        Row: {
+          created_at: string
+          environment: string
+          id: string
+          project_id: string
+          status: string
+          user_id: string
+          version: string
+        }
+        Insert: {
+          created_at?: string
+          environment?: string
+          id?: string
+          project_id: string
+          status?: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          created_at?: string
+          environment?: string
+          id?: string
+          project_id?: string
+          status?: string
+          user_id?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deployments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          concurrency: number
+          created_at: string
+          credits: number
+          display_name: string | null
+          email: string | null
+          id: string
+          notify: boolean
+          stack: string
+          updated_at: string
+        }
+        Insert: {
+          concurrency?: number
+          created_at?: string
+          credits?: number
+          display_name?: string | null
+          email?: string | null
+          id: string
+          notify?: boolean
+          stack?: string
+          updated_at?: string
+        }
+        Update: {
+          concurrency?: number
+          created_at?: string
+          credits?: number
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          notify?: boolean
+          stack?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      project_files: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          path: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          path: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          path?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_files_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          credits_used: number
+          files_count: number
+          id: string
+          name: string
+          progress: number
+          prompt: string
+          stack: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          files_count?: number
+          id?: string
+          name: string
+          progress?: number
+          prompt: string
+          stack: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          files_count?: number
+          id?: string
+          name?: string
+          progress?: number
+          prompt?: string
+          stack?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      run_logs: {
+        Row: {
+          agent: string
+          created_at: string
+          id: string
+          message: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          created_at?: string
+          id?: string
+          message: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          created_at?: string
+          id?: string
+          message?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_logs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { useForge } from "@/store/forge-store";
 
-export const Route = createFileRoute("/deployments")({
+export const Route = createFileRoute("/_authenticated/deployments")({
   head: () => ({
     meta: [
       { title: "Deployments — ForgeAI" },

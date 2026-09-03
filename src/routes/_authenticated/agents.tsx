@@ -4,7 +4,7 @@ import { AgentWorkflow } from "@/components/AgentWorkflow";
 import { LiveOutput } from "@/components/LiveOutput";
 import { useForge } from "@/store/forge-store";
 
-export const Route = createFileRoute("/agents")({
+export const Route = createFileRoute("/_authenticated/agents")({
   head: () => ({
     meta: [
       { title: "Agent Monitor — ForgeAI" },

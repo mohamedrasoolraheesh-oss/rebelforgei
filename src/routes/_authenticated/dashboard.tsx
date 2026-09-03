@@ -10,7 +10,7 @@ import { ProjectPreview } from "@/components/ProjectPreview";
 import { TEMPLATES, TOTAL_TASKS } from "@/lib/forge-data";
 import { CREDITS_PER_RUN, useForge } from "@/store/forge-store";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "ForgeAI — Build complete software with AI agents" },

@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { managerReply } from "@/lib/manager-reply";
 import { useForge } from "@/store/forge-store";
 
-export const Route = createFileRoute("/chat")({
+export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({
     meta: [
       { title: "Build assistant — ForgeAI" },

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { GeneratedFiles } from "@/components/GeneratedFiles";
 
-export const Route = createFileRoute("/files")({
+export const Route = createFileRoute("/_authenticated/files")({
   head: () => ({
     meta: [
       { title: "Code Explorer — ForgeAI" },

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import {
   AGENTS,
   TOTAL_TASKS,
@@ -49,6 +50,17 @@ export interface Project {
   createdAt: number;
   status: ProjectStatus;
   files: number;
+  creditsUsed: number;
+}
+
+export interface Deployment {
+  id: string;
+  projectId: string;
+  projectName: string;
+  environment: string;
+  version: string;
+  status: "live" | "rolled_back";
+  createdAt: number;
 }
 
 export interface Settings {
@@ -69,6 +81,8 @@ export const CREDITS_PER_AGENT = 340;
 export const CREDITS_PER_RUN = CREDITS_PER_AGENT * AGENTS.length;
 export const CREDITS_LIMIT = 100_000;
 
+type Result = { ok: true } | { ok: false; error: string };
+
 interface ForgeState {
   hydrated: boolean;
   prompt: string;
@@ -78,14 +92,16 @@ interface ForgeState {
   logs: LogLine[];
   files: GeneratedFile[];
   projects: Project[];
+  deployments: Deployment[];
   credits: number;
   settings: Settings;
-  saveSettings: (next: Settings) => void;
-  start: (prompt: string) => { ok: true } | { ok: false; error: string };
+  saveSettings: (next: Settings) => Promise<Result>;
+  start: (prompt: string) => Promise<Result>;
   togglePause: () => void;
-  reset: () => void;
+  reset: () => Promise<void>;
   clearLogs: () => void;
-  deleteProject: (id: string) => void;
+  deleteProject: (id: string) => Promise<Result>;
+  deploy: (projectId: string) => Promise<Result>;
   stats: { completed: number; running: number; pending: number; progress: number };
 }
 
@@ -100,32 +116,9 @@ const initialAgents = (): AgentState[] =>
 
 const ForgeContext = createContext<ForgeState | null>(null);
 
-const PROJECTS_KEY = "forgeai:projects:v2";
-const SETTINGS_KEY = "forgeai:settings:v1";
-const RUN_KEY = "forgeai:run:v1";
-
 function uid() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return Math.random().toString(36).slice(2, 10);
-}
-
-function readJson<T>(key: string): T | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or unavailable — in-memory state stays authoritative */
-  }
 }
 
 function projectNameFrom(prompt: string) {
@@ -140,18 +133,15 @@ function projectNameFrom(prompt: string) {
   return words.length ? words.join("-") + "-app" : "new-project";
 }
 
-interface RunSnapshot {
-  prompt: string;
-  projectName: string;
-  runStatus: RunStatus;
-  agents: AgentState[];
-  logs: LogLine[];
-  files: GeneratedFile[];
-  credits: number;
-  activeProjectId: string | null;
+function isFileKind(value: string): value is FileKind {
+  return ["Frontend", "Backend", "Database", "Docs", "Tests"].includes(value);
 }
 
-export function ForgeProvider({ children }: { children: ReactNode }) {
+function toStatus(value: string): ProjectStatus {
+  return value === "completed" || value === "interrupted" ? value : "building";
+}
+
+export function ForgeProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [projectName, setProjectName] = useState("");
@@ -160,6 +150,7 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [files, setFiles] = useState<GeneratedFile[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [deployments, setDeployments] = useState<Deployment[]>([]);
   const [credits, setCredits] = useState(CREDITS_LIMIT);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
 
@@ -168,76 +159,170 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
   // each log line and generated file is emitted exactly once.
   const agentsRef = useRef<AgentState[]>(initialAgents());
 
-  // ---- hydrate once, before any persistence effect is allowed to write ----
+  // ---------------- initial load from the database ----------------
   useEffect(() => {
-    const storedProjects = readJson<Project[]>(PROJECTS_KEY);
-    if (Array.isArray(storedProjects)) {
-      setProjects(
-        storedProjects.map((p) =>
-          p.status === "building" ? { ...p, status: "interrupted" as ProjectStatus } : p,
-        ),
+    let active = true;
+
+    const load = async () => {
+      const [profileRes, projectsRes, deploymentsRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("credits, stack, concurrency, notify")
+          .eq("id", userId)
+          .maybeSingle(),
+        supabase
+          .from("projects")
+          .select("id, name, prompt, stack, status, files_count, credits_used, created_at")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("deployments")
+          .select("id, project_id, environment, version, status, created_at, projects(name)")
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (!active) return;
+
+      if (profileRes.data) {
+        setCredits(profileRes.data.credits);
+        setSettings({
+          stack: STACK_OPTIONS.includes(profileRes.data.stack)
+            ? profileRes.data.stack
+            : DEFAULT_SETTINGS.stack,
+          concurrency: Math.min(6, Math.max(1, profileRes.data.concurrency)),
+          notify: profileRes.data.notify,
+        });
+      } else if (profileRes.error) {
+        toast.error("Couldn't load your profile", { description: profileRes.error.message });
+      }
+
+      const rows = projectsRes.data ?? [];
+      if (projectsRes.error) {
+        toast.error("Couldn't load projects", { description: projectsRes.error.message });
+      }
+
+      // A run cannot keep ticking while the tab is closed: builds left in
+      // progress are recorded as interrupted, then restored paused so the user
+      // can resume or reset them deliberately.
+      const stale = rows.filter((r) => r.status === "building");
+      if (stale.length) {
+        await supabase
+          .from("projects")
+          .update({ status: "interrupted" })
+          .in(
+            "id",
+            stale.map((r) => r.id),
+          );
+      }
+
+      const mapped: Project[] = rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        prompt: r.prompt,
+        stack: r.stack,
+        createdAt: new Date(r.created_at).getTime(),
+        status: stale.some((s) => s.id === r.id) ? "interrupted" : toStatus(r.status),
+        files: r.files_count,
+        creditsUsed: r.credits_used,
+      }));
+      if (!active) return;
+      setProjects(mapped);
+
+      setDeployments(
+        (deploymentsRes.data ?? []).map((d) => ({
+          id: d.id,
+          projectId: d.project_id,
+          projectName: d.projects?.name ?? "Unknown project",
+          environment: d.environment,
+          version: d.version,
+          status: d.status === "rolled_back" ? "rolled_back" : "live",
+          createdAt: new Date(d.created_at).getTime(),
+        })),
       );
-    }
 
-    const storedSettings = readJson<Partial<Settings>>(SETTINGS_KEY);
-    if (storedSettings) {
-      setSettings({
-        stack: STACK_OPTIONS.includes(storedSettings.stack ?? "")
-          ? storedSettings.stack!
-          : DEFAULT_SETTINGS.stack,
-        concurrency: Math.min(6, Math.max(1, Number(storedSettings.concurrency) || 1)),
-        notify: storedSettings.notify !== false,
-      });
-    }
+      // Restore the most recent interrupted run so its logs and files stay visible.
+      const resume = stale[0] ?? null;
+      if (resume) {
+        const [logRes, fileRes] = await Promise.all([
+          supabase
+            .from("run_logs")
+            .select("id, agent, message, created_at")
+            .eq("project_id", resume.id)
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("project_files")
+            .select("id, name, path, kind, created_at")
+            .eq("project_id", resume.id)
+            .order("created_at", { ascending: false }),
+        ]);
+        if (!active) return;
 
-    const run = readJson<RunSnapshot>(RUN_KEY);
-    if (run && Array.isArray(run.agents) && run.agents.length === AGENTS.length) {
-      setPrompt(run.prompt ?? "");
-      setProjectName(run.projectName ?? "");
-      agentsRef.current = run.agents;
-      setAgents(run.agents);
-      setLogs(Array.isArray(run.logs) ? run.logs : []);
-      setFiles(Array.isArray(run.files) ? run.files : []);
-      setCredits(typeof run.credits === "number" ? run.credits : CREDITS_LIMIT);
-      activeProjectId.current = run.activeProjectId ?? null;
-      // A run cannot keep ticking while the tab is closed — restore it paused
-      // instead of pretending it progressed.
-      setRunStatus(run.runStatus === "running" ? "paused" : (run.runStatus ?? "idle"));
-    }
+        const logRows = logRes.data ?? [];
+        setLogs(
+          logRows.map((l) => ({
+            id: l.id,
+            time: new Date(l.created_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }),
+            agent: l.agent,
+            message: l.message,
+          })),
+        );
+        setFiles(
+          (fileRes.data ?? []).map((f) => ({
+            id: f.id,
+            name: f.name,
+            path: f.path,
+            kind: isFileKind(f.kind) ? f.kind : "Docs",
+            createdAt: new Date(f.created_at).getTime(),
+          })),
+        );
 
-    setHydrated(true);
-  }, []);
+        // Agents that already logged their completion message are done.
+        const restored = AGENTS.map((def) => {
+          const done = logRows.some((l) => l.agent === def.name && l.message === def.doneMessage);
+          return {
+            key: def.key,
+            status: (done ? "done" : "pending") as AgentStatus,
+            progress: done ? 100 : 0,
+          };
+        });
+        agentsRef.current = restored;
+        setAgents(restored);
+        activeProjectId.current = resume.id;
+        setPrompt(resume.prompt);
+        setProjectName(resume.name);
+        setRunStatus("paused");
+      }
 
-  useEffect(() => {
-    if (!hydrated) return;
-    writeJson(PROJECTS_KEY, projects);
-  }, [projects, hydrated]);
+      setHydrated(true);
+    };
 
-  useEffect(() => {
-    if (!hydrated) return;
-    writeJson(SETTINGS_KEY, settings);
-  }, [settings, hydrated]);
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    writeJson(RUN_KEY, {
-      prompt,
-      projectName,
-      runStatus,
-      agents,
-      logs,
-      files,
-      credits,
-      activeProjectId: activeProjectId.current,
-    } satisfies RunSnapshot);
-  }, [hydrated, prompt, projectName, runStatus, agents, logs, files, credits]);
-
-  const pushLog = useCallback((agent: string, message: string) => {
-    setLogs((prev) => [...prev.slice(-199), { id: uid(), time: timestamp(), agent, message }]);
-  }, []);
+  // Every log line is appended locally and persisted with the run.
+  const persistLog = useCallback(
+    (agent: string, message: string) => {
+      setLogs((prev) => [...prev.slice(-199), { id: uid(), time: timestamp(), agent, message }]);
+      const projectId = activeProjectId.current;
+      if (!projectId) return;
+      void supabase
+        .from("run_logs")
+        .insert({ project_id: projectId, user_id: userId, agent, message })
+        .then(({ error }) => {
+          if (error) console.error("run_logs insert failed", error.message);
+        });
+    },
+    [userId],
+  );
 
   const start = useCallback<ForgeState["start"]>(
-    (nextPrompt) => {
+    async (nextPrompt) => {
       const text = nextPrompt.trim();
       if (text.length < 10) {
         return { ok: false, error: "Describe your project in at least 10 characters" };
@@ -256,46 +341,62 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       }
 
       const name = projectNameFrom(text);
-      const id = uid();
-      activeProjectId.current = id;
+      const { data, error } = await supabase
+        .from("projects")
+        .insert({
+          user_id: userId,
+          name,
+          prompt: text,
+          stack: settings.stack,
+          status: "building",
+        })
+        .select("id, created_at")
+        .single();
+
+      if (error || !data) {
+        return { ok: false, error: error?.message ?? "Could not create the project" };
+      }
+
+      activeProjectId.current = data.id;
       setPrompt(text);
       setProjectName(name);
       agentsRef.current = initialAgents();
       setAgents(agentsRef.current);
       setFiles([]);
-      setLogs([
-        {
-          id: uid(),
-          time: timestamp(),
-          agent: "System",
-          message: `Run started for ${name} · stack: ${settings.stack}`,
-        },
-      ]);
-      setRunStatus("running");
+      setLogs([]);
       setProjects((prev) => [
         {
-          id,
+          id: data.id,
           name,
           prompt: text,
           stack: settings.stack,
-          createdAt: Date.now(),
+          createdAt: new Date(data.created_at).getTime(),
           status: "building",
           files: 0,
+          creditsUsed: 0,
         },
         ...prev,
       ]);
+      persistLog("System", `Run started for ${name} · stack: ${settings.stack}`);
+      setRunStatus("running");
       return { ok: true };
     },
-    [credits, runStatus, settings.stack],
+    [credits, runStatus, settings.stack, userId, persistLog],
   );
 
   const togglePause = useCallback(() => {
     setRunStatus((s) => (s === "running" ? "paused" : s === "paused" ? "running" : s));
   }, []);
 
-  const reset = useCallback(() => {
+  const reset = useCallback(async () => {
     const id = activeProjectId.current;
     if (id) {
+      const { error } = await supabase
+        .from("projects")
+        .update({ status: "interrupted" })
+        .eq("id", id)
+        .eq("status", "building");
+      if (error) toast.error("Couldn't update the project", { description: error.message });
       setProjects((prev) =>
         prev.map((p) =>
           p.id === id && p.status === "building" ? { ...p, status: "interrupted" } : p,
@@ -314,24 +415,78 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
 
   const clearLogs = useCallback(() => setLogs([]), []);
 
-  const deleteProject = useCallback((id: string) => {
-    if (activeProjectId.current === id) activeProjectId.current = null;
+  const deleteProject = useCallback<ForgeState["deleteProject"]>(async (id) => {
+    const { error } = await supabase.from("projects").delete().eq("id", id);
+    if (error) return { ok: false, error: error.message };
+    if (activeProjectId.current === id) {
+      activeProjectId.current = null;
+      setRunStatus("idle");
+      setLogs([]);
+      setFiles([]);
+      agentsRef.current = initialAgents();
+      setAgents(agentsRef.current);
+    }
     setProjects((prev) => prev.filter((p) => p.id !== id));
+    setDeployments((prev) => prev.filter((d) => d.projectId !== id));
+    return { ok: true };
   }, []);
 
-  const saveSettings = useCallback((next: Settings) => {
-    setSettings({
-      stack: STACK_OPTIONS.includes(next.stack) ? next.stack : DEFAULT_SETTINGS.stack,
-      concurrency: Math.min(6, Math.max(1, Math.round(next.concurrency))),
-      notify: next.notify,
-    });
-  }, []);
+  const deploy = useCallback<ForgeState["deploy"]>(
+    async (projectId) => {
+      const project = projects.find((p) => p.id === projectId);
+      if (!project) return { ok: false, error: "Project not found" };
+      if (project.status !== "completed") {
+        return { ok: false, error: "Only completed builds can be released" };
+      }
+      const existing = deployments.filter((d) => d.projectId === projectId).length;
+      const version = `v1.${existing}.0`;
+      const { data, error } = await supabase
+        .from("deployments")
+        .insert({ project_id: projectId, user_id: userId, version, environment: "production" })
+        .select("id, created_at")
+        .single();
+      if (error || !data) return { ok: false, error: error?.message ?? "Release failed" };
+      setDeployments((prev) => [
+        {
+          id: data.id,
+          projectId,
+          projectName: project.name,
+          environment: "production",
+          version,
+          status: "live",
+          createdAt: new Date(data.created_at).getTime(),
+        },
+        ...prev,
+      ]);
+      return { ok: true };
+    },
+    [projects, deployments, userId],
+  );
 
-  // ---- run ticker ----
+  const saveSettings = useCallback<ForgeState["saveSettings"]>(
+    async (next) => {
+      const clean: Settings = {
+        stack: STACK_OPTIONS.includes(next.stack) ? next.stack : DEFAULT_SETTINGS.stack,
+        concurrency: Math.min(6, Math.max(1, Math.round(next.concurrency))),
+        notify: next.notify,
+      };
+      const { error } = await supabase
+        .from("profiles")
+        .update({ stack: clean.stack, concurrency: clean.concurrency, notify: clean.notify })
+        .eq("id", userId);
+      if (error) return { ok: false, error: error.message };
+      setSettings(clean);
+      return { ok: true };
+    },
+    [userId],
+  );
+
+  // ---------------- run ticker ----------------
   const concurrency = settings.concurrency;
   useEffect(() => {
     if (runStatus !== "running") return;
     const interval = window.setInterval(() => {
+      const projectId = activeProjectId.current;
       const next = agentsRef.current.map((a) => ({ ...a }));
       const active = next.filter((a) => a.status !== "done").slice(0, Math.max(1, concurrency));
       if (active.length === 0) return;
@@ -347,22 +502,43 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
           current.progress = 100;
         }
 
-        if (justStarted) pushLog(def.name, def.activity.replace("...", " started"));
+        if (justStarted) persistLog(def.name, def.activity.replace("...", " started"));
         if (justFinished) {
-          pushLog(def.name, def.doneMessage);
-          if (def.files.length) {
-            setFiles((prevFiles) => [
-              ...def.files.map((f) => ({
-                id: uid(),
-                name: f.name,
-                path: f.path,
-                kind: f.kind,
-                createdAt: Date.now(),
-              })),
-              ...prevFiles,
-            ]);
+          persistLog(def.name, def.doneMessage);
+          if (def.files.length && projectId) {
+            const rows = def.files.map((f) => ({
+              project_id: projectId,
+              user_id: userId,
+              name: f.name,
+              path: f.path,
+              kind: f.kind,
+            }));
+            void supabase
+              .from("project_files")
+              .insert(rows)
+              .select("id, name, path, kind, created_at")
+              .then(({ data, error }) => {
+                if (error) {
+                  console.error("project_files insert failed", error.message);
+                  return;
+                }
+                setFiles((prev) => [
+                  ...(data ?? []).map((f) => ({
+                    id: f.id,
+                    name: f.name,
+                    path: f.path,
+                    kind: isFileKind(f.kind) ? f.kind : "Docs",
+                    createdAt: new Date(f.created_at).getTime(),
+                  })),
+                  ...prev,
+                ]);
+              });
           }
-          setCredits((c) => Math.max(0, c - CREDITS_PER_AGENT));
+          setCredits((c) => {
+            const value = Math.max(0, c - CREDITS_PER_AGENT);
+            void supabase.from("profiles").update({ credits: value }).eq("id", userId);
+            return value;
+          });
         }
       }
 
@@ -370,31 +546,50 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       setAgents(next);
     }, 500);
     return () => window.clearInterval(interval);
-  }, [runStatus, concurrency, pushLog]);
+  }, [runStatus, concurrency, persistLog, userId]);
 
   const allDone = agents.every((a) => a.status === "done");
   const notify = settings.notify;
 
+  // ---------------- completion ----------------
   useEffect(() => {
     if (runStatus !== "running" || !allDone) return;
     setRunStatus("completed");
-    pushLog("System", "Build finished — project ready for preview");
+    persistLog("System", "Build finished — project ready for preview");
     const id = activeProjectId.current;
     if (id) {
-      setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, status: "completed" } : p)));
+      const creditsUsed = CREDITS_PER_RUN;
+      void supabase
+        .from("projects")
+        .update({
+          status: "completed",
+          progress: 100,
+          completed_at: new Date().toISOString(),
+          credits_used: creditsUsed,
+        })
+        .eq("id", id);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, status: "completed", creditsUsed } : p)),
+      );
     }
-    if (notify) toast.success("Build finished", { description: "All 12 agents reported done" });
-  }, [runStatus, allDone, notify, pushLog]);
+    if (notify) {
+      toast.success("Build finished", {
+        description: `All ${AGENTS.length} agents reported done`,
+      });
+    }
+  }, [runStatus, allDone, notify, persistLog]);
 
+  // Keep the project's file count in sync with what the run produced.
   useEffect(() => {
     const id = activeProjectId.current;
-    if (!id) return;
+    if (!id || !hydrated) return;
     setProjects((prev) =>
       prev.map((p) =>
         p.id === id && p.files !== files.length ? { ...p, files: files.length } : p,
       ),
     );
-  }, [files.length]);
+    void supabase.from("projects").update({ files_count: files.length }).eq("id", id);
+  }, [files.length, hydrated]);
 
   const stats = useMemo(() => {
     const done = agents.filter((a) => a.status === "done").length;
@@ -420,6 +615,7 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       logs,
       files,
       projects,
+      deployments,
       credits,
       settings,
       saveSettings,
@@ -428,6 +624,7 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       reset,
       clearLogs,
       deleteProject,
+      deploy,
       stats,
     }),
     [
@@ -439,6 +636,7 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       logs,
       files,
       projects,
+      deployments,
       credits,
       settings,
       saveSettings,
@@ -447,6 +645,7 @@ export function ForgeProvider({ children }: { children: ReactNode }) {
       reset,
       clearLogs,
       deleteProject,
+      deploy,
       stats,
     ],
   );

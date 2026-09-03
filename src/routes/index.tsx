@@ -1,217 +1,176 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Pause, Play, RotateCcw, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { AppShell } from "@/components/AppShell";
-import { AgentWorkflow } from "@/components/AgentWorkflow";
-import { LiveOutput } from "@/components/LiveOutput";
-import { GeneratedFiles } from "@/components/GeneratedFiles";
-import { ProjectPreview } from "@/components/ProjectPreview";
-import { TEMPLATES, TOTAL_TASKS } from "@/lib/forge-data";
-import { CREDITS_PER_RUN, useForge } from "@/store/forge-store";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  Boxes,
+  FileCode2,
+  Radar,
+  Rocket,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
+import { AGENTS, TOTAL_TASKS } from "@/lib/forge-data";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ForgeAI — Build complete software with AI agents" },
+      { title: "ForgeAI — 12 AI agents that build complete software" },
       {
         name: "description",
         content:
-          "ForgeAI orchestrates 12 specialised AI agents that plan, design, code, test and deploy complete software projects from a single prompt.",
+          "ForgeAI orchestrates 12 specialised AI agents that plan, architect, code, test and document a complete software project from one prompt.",
       },
-      { property: "og:title", content: "ForgeAI — Build complete software with AI agents" },
+      { property: "og:title", content: "ForgeAI — 12 AI agents that build complete software" },
       {
         property: "og:description",
-        content: "Describe your idea and watch 12 AI agents build the whole project end to end.",
+        content:
+          "Describe your idea and watch an agent pipeline plan, build, test and document it end to end.",
       },
     ],
   }),
-  component: Dashboard,
+  component: Landing,
 });
 
-const MAX_PROMPT = 2000;
+const FEATURES = [
+  {
+    icon: Radar,
+    title: "Live agent monitor",
+    body: "Twelve agents with individual progress, activity and completion state — streamed as the run advances.",
+  },
+  {
+    icon: Terminal,
+    title: "Real build log",
+    body: "Every start and completion event is written to your account, so a log survives a refresh.",
+  },
+  {
+    icon: FileCode2,
+    title: "Generated file tree",
+    body: "Frontend, backend, database, docs and test artefacts, filterable per project.",
+  },
+  {
+    icon: Boxes,
+    title: "Project history",
+    body: "Search and filter every run you've made, with status, stack, file count and credit spend.",
+  },
+  {
+    icon: Rocket,
+    title: "Release records",
+    body: "Cut a versioned release for any completed build and keep the deployment history.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Private by default",
+    body: "Row-level security scopes every project, file, log and release to your account only.",
+  },
+];
 
-function Dashboard() {
-  const { start, runStatus, togglePause, reset, stats, prompt, hydrated, credits, settings } =
-    useForge();
-  const [draft, setDraft] = useState(TEMPLATES[0]?.prompt ?? "");
-  const [touched, setTouched] = useState(false);
-
-  // Restore the prompt of a run recovered from a previous session, unless the
-  // user has already started typing.
-  useEffect(() => {
-    if (hydrated && prompt && !touched) setDraft(prompt);
-  }, [hydrated, prompt, touched]);
-
-  const running = runStatus === "running";
-  const insufficient = credits < CREDITS_PER_RUN;
-  const tooShort = draft.trim().length < 10;
-
-  const generate = () => {
-    const result = start(draft);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Agents dispatched", { description: `Stack: ${settings.stack}` });
-  };
+function Landing() {
+  const { user, loading } = useAuth();
+  const primaryTo = user ? "/dashboard" : "/auth";
 
   return (
-    <AppShell title="Build complete software with AI agents">
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <div className="min-w-0 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-bold">New Project</h2>
-              <p className="text-sm text-muted-foreground">
-                Describe your idea and the agent pipeline will run it end to end
-              </p>
-            </div>
-            {runStatus !== "idle" && (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={togglePause}
-                  disabled={runStatus === "completed"}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+    <div className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary shadow-glow">
+            <Sparkles className="size-4 text-primary-foreground" />
+          </span>
+          <span className="font-bold">ForgeAI</span>
+          <nav className="ml-auto flex items-center gap-2">
+            {loading ? (
+              <span className="text-sm text-muted-foreground">…</span>
+            ) : user ? (
+              <Link
+                to="/dashboard"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
+              >
+                Open console <ArrowRight className="size-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/auth"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary"
                 >
-                  {runStatus === "paused" ? (
-                    <Play className="size-4" />
-                  ) : (
-                    <Pause className="size-4" />
-                  )}
-                  {runStatus === "paused" ? "Resume" : "Pause"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    reset();
-                    toast.success("Run cleared");
-                  }}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+                  Sign in
+                </Link>
+                <Link
+                  to="/auth"
+                  search={{ redirect: "/dashboard" }}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
                 >
-                  <RotateCcw className="size-4" /> Reset
-                </button>
-              </div>
+                  Get started
+                </Link>
+              </>
             )}
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <section className="mx-auto max-w-6xl px-4 py-16 text-center sm:py-24">
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+            <Sparkles className="size-3.5 text-primary" /> {AGENTS.length} specialised build agents
+          </p>
+          <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-extrabold leading-tight sm:text-6xl">
+            Turn one prompt into a whole software project
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
+            ForgeAI runs a pipeline of manager, planner, architecture, database, backend, frontend,
+            testing, docs, deployment, review and security agents across {TOTAL_TASKS} tracked
+            tasks — and keeps every artefact on your account.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link
+              to={primaryTo}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow"
+            >
+              {user ? "Open your console" : "Start building free"} <ArrowRight className="size-4" />
+            </Link>
+            <a
+              href="#how-it-works"
+              className="inline-flex min-h-12 items-center rounded-xl border border-border px-6 py-3 text-sm font-medium hover:bg-secondary"
+            >
+              How it works
+            </a>
           </div>
+        </section>
 
-          <form
-            className="panel p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              generate();
-            }}
-          >
-            <label htmlFor="project-prompt" className="text-sm font-medium text-muted-foreground">
-              Describe your project
-            </label>
-            <div className="mt-3 rounded-xl border border-border bg-surface p-3 focus-within:ring-2 focus-within:ring-ring">
-              <textarea
-                id="project-prompt"
-                value={draft}
-                maxLength={MAX_PROMPT}
-                onChange={(e) => {
-                  setTouched(true);
-                  setDraft(e.target.value);
-                }}
-                rows={3}
-                placeholder="Build a food delivery app with customer, restaurant and delivery panels…"
-                className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
-                  {draft.trim().length}/{MAX_PROMPT} characters · {CREDITS_PER_RUN.toLocaleString()}{" "}
-                  credits per run
-                </p>
-                <button
-                  type="submit"
-                  disabled={!hydrated || running || tooShort || insufficient}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Sparkles className="size-4" />
-                  {running ? "Building…" : "Generate"}
-                </button>
-              </div>
-            </div>
-            {insufficient ? (
-              <p className="mt-2 text-xs text-destructive">
-                Not enough credits for a full run ({credits.toLocaleString()} left).
-              </p>
-            ) : tooShort ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Add at least 10 characters to start a run.
-              </p>
-            ) : null}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {TEMPLATES.map((t) => (
-                <button
-                  key={t.title}
-                  type="button"
-                  onClick={() => {
-                    setTouched(true);
-                    setDraft(t.prompt);
-                  }}
-                  className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  {t.title}
-                </button>
-              ))}
-            </div>
-          </form>
+        <section id="how-it-works" className="mx-auto max-w-6xl px-4 pb-16">
+          <h2 className="text-center text-2xl font-bold sm:text-3xl">What you get</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <article key={f.title} className="panel p-5">
+                <f.icon className="size-5 text-primary" aria-hidden />
+                <h3 className="mt-3 font-semibold">{f.title}</h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">{f.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
-          <AgentWorkflow />
-          <LiveOutput />
+        <section className="mx-auto max-w-6xl px-4 pb-20">
+          <div className="panel flex flex-col items-center gap-4 p-8 text-center">
+            <h2 className="text-2xl font-bold">Ready to run your first build?</h2>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Create an account and the pipeline is one prompt away. Agent execution is a simulated
+              pipeline — the runs, files, logs, credits and releases it records are real and stored
+              on your account.
+            </p>
+            <Link
+              to={primaryTo}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow"
+            >
+              {user ? "Open your console" : "Create your workspace"} <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </section>
+      </main>
 
-          <section
-            aria-label="Task statistics"
-            className="panel grid grid-cols-2 divide-border sm:grid-cols-5 sm:divide-x"
-          >
-            <Stat label="Total Tasks" value={TOTAL_TASKS} />
-            <Stat label="Completed" value={stats.completed} tone="text-success" />
-            <Stat label="In Progress" value={stats.running} tone="text-warning" />
-            <Stat label="Pending" value={stats.pending} />
-            <div className="col-span-2 flex items-center gap-3 p-4 sm:col-span-1">
-              <ProgressRing value={stats.progress} />
-              <p className="text-xs text-muted-foreground">Overall Progress</p>
-            </div>
-          </section>
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <ProjectPreview />
-          <GeneratedFiles limit={7} />
-        </div>
-      </div>
-    </AppShell>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
-  return (
-    <div className="p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tone ?? ""}`}>{value}</p>
-    </div>
-  );
-}
-
-function ProgressRing({ value }: { value: number }) {
-  return (
-    <div
-      role="progressbar"
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label="Overall build progress"
-      className="grid size-14 shrink-0 place-items-center rounded-full"
-      style={{
-        background: `conic-gradient(var(--color-primary) ${value * 3.6}deg, var(--color-secondary) 0deg)`,
-      }}
-    >
-      <span className="grid size-11 place-items-center rounded-full bg-card text-xs font-bold">
-        {value}%
-      </span>
+      <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
+        ForgeAI — agent build console. Your projects stay private to your account.
+      </footer>
     </div>
   );
 }

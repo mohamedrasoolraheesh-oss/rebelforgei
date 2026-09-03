@@ -305,17 +305,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     };
   }, [userId]);
 
-  const pushLog = useCallback((agent: string, message: string) => {
-    setLogs((prev) => [...prev.slice(-199), { id: uid(), time: timestamp(), agent, message }]);
-    const projectId = activeProjectId.current;
-    if (!projectId) return;
-    void supabase
-      .from("run_logs")
-      .insert({ project_id: projectId, user_id: undefined as never, agent, message })
-      .then(() => undefined);
-  }, []);
-
-  // run_logs needs user_id; wrap the insert so it always carries it.
+  // Every log line is appended locally and persisted with the run.
   const persistLog = useCallback(
     (agent: string, message: string) => {
       setLogs((prev) => [...prev.slice(-199), { id: uid(), time: timestamp(), agent, message }]);
@@ -330,7 +320,6 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     },
     [userId],
   );
-  void pushLog;
 
   const start = useCallback<ForgeState["start"]>(
     async (nextPrompt) => {

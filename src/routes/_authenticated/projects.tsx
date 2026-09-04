@@ -50,7 +50,7 @@ function ProjectsPage() {
       <div className="mb-6">
         <h2 className="text-2xl font-bold">Projects</h2>
         <p className="text-sm text-muted-foreground">
-          {projects.length} project(s) stored in this browser
+          {projects.length} project(s) on your account
         </p>
       </div>
 
@@ -107,7 +107,7 @@ function ProjectsPage() {
             Start your first build from the dashboard.
           </p>
           <Link
-            to="/"
+            to="/dashboard"
             className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
           >
             Go to dashboard
@@ -137,8 +137,10 @@ function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    deleteProject(p.id);
-                    toast.success("Project deleted");
+                    void deleteProject(p.id).then((r) => {
+                      if (r.ok) toast.success("Project deleted");
+                      else toast.error(r.error);
+                    });
                   }}
                   aria-label={`Delete ${p.name}`}
                   className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-destructive"

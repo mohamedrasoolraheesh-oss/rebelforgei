@@ -79,10 +79,7 @@ function ChatPage() {
     setBusy(true);
     try {
       const reply = await send({ data: { message: text } });
-      setMessages((prev) => [
-        ...prev,
-        { id: reply.id, role: "assistant", content: reply.content },
-      ]);
+      setMessages((prev) => [...prev, { id: reply.id, role: "assistant", content: reply.content }]);
     } catch (err) {
       const message = err instanceof Error ? err.message : "The assistant didn't respond";
       toast.error(message);

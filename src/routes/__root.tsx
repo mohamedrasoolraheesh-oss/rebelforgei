@@ -11,7 +11,8 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { ForgeProvider } from "../store/forge-store";
+import { AuthProvider } from "../hooks/use-auth";
+import { supabase } from "../integrations/supabase/client";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -125,14 +126,26 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // One listener for the whole app: keep router context and caches in step with
+  // identity changes only (TOKEN_REFRESHED/INITIAL_SESSION would thrash both).
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      void router.invalidate();
+      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ForgeProvider>
+      <AuthProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster position="top-right" />
-      </ForgeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

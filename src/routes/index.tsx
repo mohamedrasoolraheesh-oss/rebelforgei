@@ -118,8 +118,8 @@ function Landing() {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
             ForgeAI runs a pipeline of manager, planner, architecture, database, backend, frontend,
-            testing, docs, deployment, review and security agents across {TOTAL_TASKS} tracked
-            tasks — and keeps every artefact on your account.
+            testing, docs, deployment, review and security agents across {TOTAL_TASKS} tracked tasks
+            — and keeps every artefact on your account.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
@@ -162,7 +162,8 @@ function Landing() {
               to={primaryTo}
               className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow"
             >
-              {user ? "Open your console" : "Create your workspace"} <ArrowRight className="size-4" />
+              {user ? "Open your console" : "Create your workspace"}{" "}
+              <ArrowRight className="size-4" />
             </Link>
           </div>
         </section>

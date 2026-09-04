@@ -561,7 +561,6 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
           .update({ progress, credits_used: doneCount * CREDITS_PER_AGENT })
           .eq("id", projectId);
       }
-
     }, 500);
     return () => window.clearInterval(interval);
   }, [runStatus, concurrency, persistLog, userId]);

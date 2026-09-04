@@ -536,7 +536,13 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
           }
           setCredits((c) => {
             const value = Math.max(0, c - CREDITS_PER_AGENT);
-            void supabase.from("profiles").update({ credits: value }).eq("id", userId);
+            void supabase
+              .from("profiles")
+              .update({ credits: value })
+              .eq("id", userId)
+              .then(({ error }) => {
+                if (error) console.error("credits update failed", error.message);
+              });
             return value;
           });
         }
@@ -544,6 +550,17 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
 
       agentsRef.current = next;
       setAgents(next);
+
+      // Persist coarse run progress so a reload (or another device) sees where
+      // the build actually got to, not just its final state.
+      if (projectId) {
+        const doneCount = next.filter((a) => a.status === "done").length;
+        const progress = Math.round((doneCount / next.length) * 100);
+        void supabase
+          .from("projects")
+          .update({ progress, credits_used: doneCount * CREDITS_PER_AGENT })
+          .eq("id", projectId);
+      }
     }, 500);
     return () => window.clearInterval(interval);
   }, [runStatus, concurrency, persistLog, userId]);

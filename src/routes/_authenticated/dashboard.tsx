@@ -47,8 +47,12 @@ function Dashboard() {
   const insufficient = credits < CREDITS_PER_RUN;
   const tooShort = draft.trim().length < 10;
 
-  const generate = () => {
-    const result = start(draft);
+  const [submitting, setSubmitting] = useState(false);
+
+  const generate = async () => {
+    setSubmitting(true);
+    const result = await start(draft);
+    setSubmitting(false);
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -85,8 +89,7 @@ function Dashboard() {
                 <button
                   type="button"
                   onClick={() => {
-                    reset();
-                    toast.success("Run cleared");
+                    void reset().then(() => toast.success("Run cleared"));
                   }}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
                 >
@@ -100,7 +103,7 @@ function Dashboard() {
             className="panel p-4"
             onSubmit={(e) => {
               e.preventDefault();
-              generate();
+              void generate();
             }}
           >
             <label htmlFor="project-prompt" className="text-sm font-medium text-muted-foreground">
@@ -126,11 +129,11 @@ function Dashboard() {
                 </p>
                 <button
                   type="submit"
-                  disabled={!hydrated || running || tooShort || insufficient}
+                  disabled={!hydrated || running || submitting || tooShort || insufficient}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Sparkles className="size-4" />
-                  {running ? "Building…" : "Generate"}
+                  {submitting ? "Starting…" : running ? "Building…" : "Generate"}
                 </button>
               </div>
             </div>

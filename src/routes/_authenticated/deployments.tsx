@@ -88,7 +88,11 @@ function DeploymentsPage() {
                       className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow disabled:opacity-60"
                     >
                       <Rocket className="size-4" />
-                      {busy === p.id ? "Releasing…" : releases.length ? "Cut new release" : "Release"}
+                      {busy === p.id
+                        ? "Releasing…"
+                        : releases.length
+                          ? "Cut new release"
+                          : "Release"}
                     </button>
                   </li>
                 );

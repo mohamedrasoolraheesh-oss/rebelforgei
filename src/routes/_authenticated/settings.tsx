@@ -43,7 +43,7 @@ function SettingsPage() {
         <div>
           <h2 className="text-2xl font-bold">Settings</h2>
           <p className="text-sm text-muted-foreground">
-            Saved in this browser and applied to the next run.
+            Saved to your account and applied to the next run.
           </p>
         </div>
 
@@ -51,8 +51,10 @@ function SettingsPage() {
           className="panel space-y-5 p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            saveSettings({ stack, concurrency, notify });
-            toast.success("Settings saved");
+            void saveSettings({ stack, concurrency, notify }).then((r) => {
+              if (r.ok) toast.success("Settings saved");
+              else toast.error("Couldn't save settings", { description: r.error });
+            });
           }}
         >
           <div>

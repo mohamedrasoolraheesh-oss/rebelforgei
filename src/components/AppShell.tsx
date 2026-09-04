@@ -1,10 +1,11 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Boxes,
   FileCode2,
-  Github,
   LayoutGrid,
+  LogOut,
   Menu,
   MessageSquare,
   Radar,
@@ -15,35 +16,46 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { CREDITS_LIMIT, useForge } from "@/store/forge-store";
 import { cn } from "@/lib/utils";
 
-const NAV: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: "/", label: "Dashboard", icon: LayoutGrid },
+const NAV = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutGrid },
   { to: "/projects", label: "Projects", icon: Boxes },
   { to: "/agents", label: "Agent Monitor", icon: Radar },
   { to: "/files", label: "Code Explorer", icon: FileCode2 },
   { to: "/deployments", label: "Deployments", icon: Rocket },
   { to: "/chat", label: "AI Chat", icon: MessageSquare },
   { to: "/settings", label: "Settings", icon: Settings },
-];
+] as const satisfies readonly { to: string; label: string; icon: LucideIcon }[];
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const { credits, projects, logs } = useForge();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  // Escape closes whichever overlay is open; click-outside closes the panel.
+  // Escape closes whichever overlay is open; click-outside closes the panels.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpen(false);
       setNotifOpen(false);
+      setAccountOpen(false);
     };
     const onPointer = (e: PointerEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      const target = e.target as Node;
+      if (notifRef.current && !notifRef.current.contains(target)) setNotifOpen(false);
+      if (accountRef.current && !accountRef.current.contains(target)) setAccountOpen(false);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPointer);
@@ -54,9 +66,26 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   }, []);
 
   const recent = logs.slice(-6).reverse();
+  const email = user?.email ?? "";
+  const label =
+    (user?.user_metadata?.["display_name"] as string | undefined) ||
+    email.split("@")[0] ||
+    "Account";
+  const initial = (label[0] ?? "F").toUpperCase();
+
+  const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Couldn't sign out", { description: error.message });
+      return;
+    }
+    await navigate({ to: "/auth", replace: true });
+  };
 
   return (
-    <div className="min-h-screen bg-background lg:flex">
+    <div className="min-h-dvh bg-background lg:flex">
       <aside
         aria-label="Main navigation"
         className={cn(
@@ -118,7 +147,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             pct={(credits / CREDITS_LIMIT) * 100}
           />
           <p className="mt-3 text-[11px] leading-4 text-muted-foreground">
-            Usage is tracked locally in this browser.
+            Usage is stored on your account.
           </p>
         </div>
       </aside>
@@ -147,15 +176,6 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             {title}
           </h1>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <a
-              href="https://github.com/lovable-dev"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="hidden items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary lg:flex"
-            >
-              <Github className="size-4" /> GitHub
-            </a>
-
             <div className="relative" ref={notifRef}>
               <button
                 type="button"
@@ -190,18 +210,42 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               )}
             </div>
 
-            <Link
-              to="/settings"
-              className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3 transition-colors hover:bg-secondary"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warning text-sm font-bold text-background">
-                F
-              </span>
-              <span className="hidden text-left leading-tight sm:block">
-                <span className="block text-sm font-semibold">Local workspace</span>
-                <span className="block text-xs text-muted-foreground">Settings</span>
-              </span>
-            </Link>
+            <div className="relative" ref={accountRef}>
+              <button
+                type="button"
+                onClick={() => setAccountOpen((v) => !v)}
+                aria-expanded={accountOpen}
+                aria-label="Account menu"
+                className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3 transition-colors hover:bg-secondary"
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warning text-sm font-bold text-background">
+                  {initial}
+                </span>
+                <span className="hidden max-w-[10rem] text-left leading-tight sm:block">
+                  <span className="block truncate text-sm font-semibold">{label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{email}</span>
+                </span>
+              </button>
+              {accountOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-card p-2 shadow-lg">
+                  <p className="truncate px-2 py-1.5 text-xs text-muted-foreground">{email}</p>
+                  <Link
+                    to="/settings"
+                    onClick={() => setAccountOpen(false)}
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-secondary"
+                  >
+                    <Settings className="size-4" /> Settings
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-destructive hover:bg-secondary"
+                  >
+                    <LogOut className="size-4" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

@@ -37,8 +37,10 @@ export interface GeneratedFile {
   name: string;
   path: string;
   kind: FileKind;
+  content: string;
   createdAt: number;
 }
+
 
 export type ProjectStatus = "building" | "completed" | "interrupted";
 

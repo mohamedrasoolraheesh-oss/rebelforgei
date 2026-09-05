@@ -105,6 +105,7 @@ interface ForgeState {
   clearLogs: () => void;
   deleteProject: (id: string) => Promise<Result>;
   deploy: (projectId: string) => Promise<Result>;
+  openProject: (projectId: string) => Promise<Result>;
   stats: { completed: number; running: number; pending: number; progress: number };
 }
 
@@ -472,6 +473,79 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     [projects, deployments, userId],
   );
 
+  // Load a stored project's files and logs back into the workspace so its code
+  // and preview can be inspected long after the run finished.
+  const openProject = useCallback<ForgeState["openProject"]>(
+    async (projectId) => {
+      if (runStatus === "running") {
+        return { ok: false, error: "Pause the running build before opening another project" };
+      }
+      const project = projects.find((p) => p.id === projectId);
+      if (!project) return { ok: false, error: "Project not found" };
+
+      const [logRes, fileRes] = await Promise.all([
+        supabase
+          .from("run_logs")
+          .select("id, agent, message, created_at")
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("project_files")
+          .select("id, name, path, kind, content, created_at")
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: false }),
+      ]);
+      if (logRes.error) return { ok: false, error: logRes.error.message };
+      if (fileRes.error) return { ok: false, error: fileRes.error.message };
+
+      const logRows = logRes.data ?? [];
+      setLogs(
+        logRows.map((l) => ({
+          id: l.id,
+          time: new Date(l.created_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          }),
+          agent: l.agent,
+          message: l.message,
+        })),
+      );
+      setFiles(
+        (fileRes.data ?? []).map((f) => ({
+          id: f.id,
+          name: f.name,
+          path: f.path,
+          kind: isFileKind(f.kind) ? f.kind : "Docs",
+          content: f.content ?? "",
+          createdAt: new Date(f.created_at).getTime(),
+        })),
+      );
+
+      const restored = AGENTS.map((def) => {
+        const done = logRows.some((l) => l.agent === def.name && l.message === def.doneMessage);
+        return {
+          key: def.key,
+          status: (done ? "done" : "pending") as AgentStatus,
+          progress: done ? 100 : 0,
+        };
+      });
+      agentsRef.current = restored;
+      setAgents(restored);
+      activeProjectId.current = projectId;
+      setPrompt(project.prompt);
+      setProjectName(project.name);
+      ctxRef.current = {
+        projectName: project.name,
+        prompt: project.prompt,
+        stack: project.stack,
+      };
+      setRunStatus(project.status === "completed" ? "completed" : "paused");
+      return { ok: true };
+    },
+    [projects, runStatus],
+  );
+
   const saveSettings = useCallback<ForgeState["saveSettings"]>(
     async (next) => {
       const clean: Settings = {
@@ -653,6 +727,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
       clearLogs,
       deleteProject,
       deploy,
+      openProject,
       stats,
     }),
     [
@@ -674,6 +749,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
       clearLogs,
       deleteProject,
       deploy,
+      openProject,
       stats,
     ],
   );

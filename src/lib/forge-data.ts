@@ -94,9 +94,11 @@ export const AGENTS: AgentDef[] = [
     doneMessage: "Frontend screens implemented",
     tone: "oklch(0.6 0.21 300)",
     files: [
+      { name: "index.html", path: "/frontend/public", kind: "Frontend" },
       { name: "route.tsx", path: "/frontend/app", kind: "Frontend" },
       { name: "package.json", path: "/frontend", kind: "Frontend" },
     ],
+
   },
   {
     key: "testing",

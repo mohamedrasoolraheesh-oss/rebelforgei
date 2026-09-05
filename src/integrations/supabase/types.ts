@@ -114,6 +114,7 @@ export type Database = {
       }
       project_files: {
         Row: {
+          content: string | null
           created_at: string
           id: string
           kind: string
@@ -123,6 +124,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          content?: string | null
           created_at?: string
           id?: string
           kind: string
@@ -132,6 +134,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          content?: string | null
           created_at?: string
           id?: string
           kind?: string

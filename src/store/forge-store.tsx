@@ -168,6 +168,11 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
   // Prompt/name/stack the ticker generates file content from, kept in a ref so
   // the interval never closes over a stale render.
   const ctxRef = useRef({ projectName: "", prompt: "", stack: DEFAULT_SETTINGS.stack });
+  // Agents whose AI generation request is currently in flight.
+  const inflightRef = useRef<Set<AgentKey>>(new Set());
+  const runStep = useServerFn(runAgentStep);
+
+
 
   // ---------------- initial load from the database ----------------
   useEffect(() => {

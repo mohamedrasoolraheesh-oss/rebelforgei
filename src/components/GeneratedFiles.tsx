@@ -1,11 +1,12 @@
 import { Check, Copy, Download, FileCode2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FILE_KINDS, type FileKind } from "@/lib/forge-data";
-import { useForge, type GeneratedFile } from "@/store/forge-store";
+import { contentFor } from "@/lib/file-content";
+import { useForge } from "@/store/forge-store";
 import { cn } from "@/lib/utils";
 
 export function GeneratedFiles({ limit }: { limit?: number }) {
-  const { files } = useForge();
+  const { files, prompt, projectName, settings } = useForge();
   const [filter, setFilter] = useState<FileKind | "All">("All");
   const [openId, setOpenId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -15,7 +16,17 @@ export function GeneratedFiles({ limit }: { limit?: number }) {
     return limit ? list.slice(0, limit) : list;
   }, [files, filter, limit]);
 
-  const open = files.find((f) => f.id === openId) ?? null;
+  const found = files.find((f) => f.id === openId) ?? null;
+  // Files written before contents were stored still show real code: it is
+  // regenerated from the same source the agents use.
+  const open = found
+    ? {
+        ...found,
+        content:
+          found.content ||
+          contentFor(found.name, { projectName, prompt, stack: settings.stack }),
+      }
+    : null;
 
   useEffect(() => {
     if (!open) return;
@@ -27,7 +38,7 @@ export function GeneratedFiles({ limit }: { limit?: number }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const copy = async (file: GeneratedFile) => {
+  const copy = async (file: { name: string; content: string }) => {
     try {
       await navigator.clipboard.writeText(file.content);
       setCopied(true);
@@ -36,7 +47,7 @@ export function GeneratedFiles({ limit }: { limit?: number }) {
     }
   };
 
-  const download = (file: GeneratedFile) => {
+  const download = (file: { name: string; content: string }) => {
     const url = URL.createObjectURL(new Blob([file.content], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;

@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { sendAssistantMessage } from "@/lib/assistant.functions";
@@ -107,8 +109,7 @@ function ChatPage() {
             <p className="text-sm text-muted-foreground">Loading conversation…</p>
           ) : messages.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Ask something like “what did the last run generate?” or “how many credits do I have
-              left?”.
+              Ask something like “what did the last run generate?” or “write the SQL for my orders table”.
             </p>
           ) : (
             messages.map((m) => (
@@ -117,10 +118,16 @@ function ChatPage() {
                 className={
                   m.role === "user"
                     ? "ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground"
-                    : "max-w-[85%] whitespace-pre-wrap rounded-2xl bg-secondary px-4 py-2 text-sm text-secondary-foreground"
+                    : "max-w-[92%] rounded-2xl bg-secondary px-4 py-2 text-sm text-secondary-foreground"
                 }
               >
-                {m.content}
+                {m.role === "user" ? (
+                  m.content
+                ) : (
+                  <div className="chat-markdown">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -139,7 +146,7 @@ function ChatPage() {
             value={input}
             maxLength={2000}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about the build…"
+            placeholder="Ask a question or request code…"
             className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <button

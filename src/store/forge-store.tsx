@@ -565,90 +565,129 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
   );
 
   // ---------------- run ticker ----------------
+  // Each agent advances locally until it is ready to produce output, then the
+  // real AI backend does the work. Completion waits for the model's answer, so
+  // the pipeline is driven by actual generation rather than a timer.
+  const completeAgent = useCallback(
+    (key: AgentKey) => {
+      const next = agentsRef.current.map((a) =>
+        a.key === key ? { ...a, status: "done" as AgentStatus, progress: 100 } : a,
+      );
+      agentsRef.current = next;
+      setAgents(next);
+      setCredits((c) => {
+        const value = Math.max(0, c - CREDITS_PER_AGENT);
+        void supabase
+          .from("profiles")
+          .update({ credits: value })
+          .eq("id", userId)
+          .then(({ error }) => {
+            if (error) console.error("credits update failed", error.message);
+          });
+        return value;
+      });
+      const projectId = activeProjectId.current;
+      if (projectId) {
+        const doneCount = next.filter((a) => a.status === "done").length;
+        void supabase
+          .from("projects")
+          .update({
+            progress: Math.round((doneCount / next.length) * 100),
+            credits_used: doneCount * CREDITS_PER_AGENT,
+          })
+          .eq("id", projectId);
+      }
+    },
+    [userId],
+  );
+
+  const runAgentWork = useCallback(
+    async (def: AgentDef) => {
+      const projectId = activeProjectId.current;
+      if (!projectId) return;
+      try {
+        const result = await runStep({ data: { projectId, agentKey: def.key } });
+        if (result.files.length) {
+          setFiles((prev) => [
+            ...result.files.map((f) => ({
+              id: f.id,
+              name: f.name,
+              path: f.path,
+              kind: isFileKind(f.kind) ? f.kind : ("Docs" as FileKind),
+              content: f.content,
+              createdAt: new Date(f.createdAt).getTime(),
+            })),
+            ...prev,
+          ]);
+        }
+        persistLog(def.name, result.summary || def.doneMessage);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "AI backend unavailable";
+        persistLog(def.name, `AI step failed (${message}) — wrote local draft instead`);
+        if (def.files.length) {
+          const rows = def.files.map((f) => ({
+            project_id: projectId,
+            user_id: userId,
+            name: f.name,
+            path: f.path,
+            kind: f.kind,
+            content: contentFor(f.name, ctxRef.current),
+          }));
+          const { data, error } = await supabase
+            .from("project_files")
+            .insert(rows)
+            .select("id, name, path, kind, content, created_at");
+          if (error) console.error("project_files insert failed", error.message);
+          setFiles((prev) => [
+            ...(data ?? []).map((f) => ({
+              id: f.id,
+              name: f.name,
+              path: f.path,
+              kind: isFileKind(f.kind) ? f.kind : ("Docs" as FileKind),
+              content: f.content ?? "",
+              createdAt: new Date(f.created_at).getTime(),
+            })),
+            ...prev,
+          ]);
+        }
+      } finally {
+        inflightRef.current.delete(def.key);
+        completeAgent(def.key);
+      }
+    },
+    [completeAgent, persistLog, runStep, userId],
+  );
+
   const concurrency = settings.concurrency;
   useEffect(() => {
     if (runStatus !== "running") return;
     const interval = window.setInterval(() => {
-      const projectId = activeProjectId.current;
       const next = agentsRef.current.map((a) => ({ ...a }));
       const active = next.filter((a) => a.status !== "done").slice(0, Math.max(1, concurrency));
       if (active.length === 0) return;
 
       for (const current of active) {
         const def = AGENTS.find((d) => d.key === current.key)!;
-        const justStarted = current.status === "pending";
-        if (justStarted) current.status = "running";
-        current.progress = Math.min(100, current.progress + 12 + Math.random() * 22);
-        const justFinished = current.progress >= 100;
-        if (justFinished) {
-          current.status = "done";
-          current.progress = 100;
+        if (current.status === "pending") {
+          current.status = "running";
+          persistLog(def.name, def.activity.replace("...", " started"));
         }
-
-        if (justStarted) persistLog(def.name, def.activity.replace("...", " started"));
-        if (justFinished) {
-          persistLog(def.name, def.doneMessage);
-          if (def.files.length && projectId) {
-            const rows = def.files.map((f) => ({
-              project_id: projectId,
-              user_id: userId,
-              name: f.name,
-              path: f.path,
-              kind: f.kind,
-              content: contentFor(f.name, ctxRef.current),
-            }));
-            void supabase
-              .from("project_files")
-              .insert(rows)
-              .select("id, name, path, kind, content, created_at")
-              .then(({ data, error }) => {
-                if (error) {
-                  console.error("project_files insert failed", error.message);
-                  return;
-                }
-                setFiles((prev) => [
-                  ...(data ?? []).map((f) => ({
-                    id: f.id,
-                    name: f.name,
-                    path: f.path,
-                    kind: isFileKind(f.kind) ? f.kind : "Docs",
-                    content: f.content ?? "",
-                    createdAt: new Date(f.created_at).getTime(),
-                  })),
-                  ...prev,
-                ]);
-              });
-          }
-          setCredits((c) => {
-            const value = Math.max(0, c - CREDITS_PER_AGENT);
-            void supabase
-              .from("profiles")
-              .update({ credits: value })
-              .eq("id", userId)
-              .then(({ error }) => {
-                if (error) console.error("credits update failed", error.message);
-              });
-            return value;
-          });
+        if (current.progress < 90) {
+          current.progress = Math.min(90, current.progress + 10 + Math.random() * 18);
+        } else if (!inflightRef.current.has(def.key)) {
+          // Ready to produce: hand the work to the AI backend and hold at 90%
+          // until it answers, then completeAgent() finishes this agent.
+          inflightRef.current.add(def.key);
+          void runAgentWork(def);
         }
       }
 
       agentsRef.current = next;
       setAgents(next);
-
-      // Persist coarse run progress so a reload (or another device) sees where
-      // the build actually got to, not just its final state.
-      if (projectId) {
-        const doneCount = next.filter((a) => a.status === "done").length;
-        const progress = Math.round((doneCount / next.length) * 100);
-        void supabase
-          .from("projects")
-          .update({ progress, credits_used: doneCount * CREDITS_PER_AGENT })
-          .eq("id", projectId);
-      }
     }, 500);
     return () => window.clearInterval(interval);
-  }, [runStatus, concurrency, persistLog, userId]);
+  }, [runStatus, concurrency, persistLog, runAgentWork]);
+
 
   const allDone = agents.every((a) => a.status === "done");
   const notify = settings.notify;

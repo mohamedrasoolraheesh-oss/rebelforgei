@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { GeneratedFiles } from "@/components/GeneratedFiles";
+import { ProjectPreview } from "@/components/ProjectPreview";
 
 export const Route = createFileRoute("/_authenticated/files")({
   head: () => ({
@@ -25,9 +26,12 @@ function FilesPage() {
     <AppShell title="Code Explorer">
       <div className="mb-6">
         <h2 className="text-2xl font-bold">Code Explorer</h2>
-        <p className="text-sm text-muted-foreground">All files produced during the current build</p>
+        <p className="text-sm text-muted-foreground">Open any file to read its code, or preview the generated site</p>
       </div>
-      <GeneratedFiles />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <GeneratedFiles />
+        <ProjectPreview />
+      </div>
     </AppShell>
   );
 }

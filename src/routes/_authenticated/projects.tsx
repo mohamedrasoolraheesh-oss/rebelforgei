@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { FolderOpen, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -32,7 +32,8 @@ const STATUS_TONE: Record<ProjectStatus, string> = {
 };
 
 function ProjectsPage() {
-  const { projects, deleteProject, hydrated } = useForge();
+  const { projects, deleteProject, openProject, hydrated } = useForge();
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | ProjectStatus>("all");
 
@@ -132,6 +133,18 @@ function ProjectsPage() {
               <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{p.prompt}</p>
               {p.stack && <p className="mt-2 text-xs text-muted-foreground">Stack: {p.stack}</p>}
               <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void openProject(p.id).then((r) => {
+                      if (r.ok) void navigate({ to: "/files" });
+                      else toast.error(r.error);
+                    });
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-secondary px-2 py-1.5 font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  <FolderOpen className="size-3.5" /> Open
+                </button>
                 <span>{p.files} files</span>
                 <span className="truncate">{new Date(p.createdAt).toLocaleString()}</span>
                 <button

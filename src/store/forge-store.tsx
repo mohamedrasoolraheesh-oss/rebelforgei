@@ -9,16 +9,19 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import {
   AGENTS,
   TOTAL_TASKS,
   timestamp,
+  type AgentDef,
   type AgentKey,
   type AgentStatus,
   type FileKind,
 } from "@/lib/forge-data";
 import { contentFor } from "@/lib/file-content";
+import { runAgentStep } from "@/lib/agents.functions";
 
 export interface AgentState {
   key: AgentKey;

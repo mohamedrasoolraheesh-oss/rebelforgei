@@ -379,6 +379,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
       setProjectName(name);
       ctxRef.current = { projectName: name, prompt: text, stack: settings.stack };
       agentsRef.current = initialAgents();
+      inflightRef.current.clear();
       setAgents(agentsRef.current);
       setFiles([]);
       setLogs([]);
@@ -423,6 +424,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     }
     activeProjectId.current = null;
     setRunStatus("idle");
+    inflightRef.current.clear();
     agentsRef.current = initialAgents();
     setAgents(agentsRef.current);
     setLogs([]);
@@ -539,6 +541,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         };
       });
       agentsRef.current = restored;
+      inflightRef.current.clear();
       setAgents(restored);
       activeProjectId.current = projectId;
       setPrompt(project.prompt);

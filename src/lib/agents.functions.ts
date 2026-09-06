@@ -92,7 +92,7 @@ export const runAgentStep = createServerFn({ method: "POST" })
     ].join("\n");
 
     let summary = def.doneMessage;
-    let generated: Record<string, string> = {};
+    const generated: Record<string, string> = {};
     let usedAi = false;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

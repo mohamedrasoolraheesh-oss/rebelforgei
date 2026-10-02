@@ -606,7 +606,10 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
             progress: Math.round((doneCount / next.length) * 100),
             credits_used: doneCount * CREDITS_PER_AGENT,
           })
-          .eq("id", projectId);
+          .eq("id", projectId)
+          .then(({ error }) => {
+          if (error) console.error("project update failed", error.message);
+        });
       }
     },
     [userId],
@@ -719,7 +722,10 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
           completed_at: new Date().toISOString(),
           credits_used: creditsUsed,
         })
-        .eq("id", id);
+        .eq("id", id)
+        .then(({ error }) => {
+          if (error) console.error("project update failed", error.message);
+        });
       setProjects((prev) =>
         prev.map((p) => (p.id === id ? { ...p, status: "completed", creditsUsed } : p)),
       );
@@ -740,7 +746,13 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         p.id === id && p.files !== files.length ? { ...p, files: files.length } : p,
       ),
     );
-    void supabase.from("projects").update({ files_count: files.length }).eq("id", id);
+    void supabase
+      .from("projects")
+      .update({ files_count: files.length })
+      .eq("id", id)
+      .then(({ error }) => {
+          if (error) console.error("project update failed", error.message);
+        });
   }, [files.length, hydrated]);
 
   const stats = useMemo(() => {

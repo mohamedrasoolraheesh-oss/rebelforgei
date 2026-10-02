@@ -13,9 +13,16 @@ export function ProjectPreview() {
   // built from the same generator so the preview is never empty mid-run.
   const generated = files.find((f) => f.name === "index.html" && f.content);
   const html = useMemo(() => {
-    if (generated) return generated.content;
-    if (!prompt) return null;
-    return previewHtml({ projectName, prompt, stack: settings.stack });
+    const raw = generated
+      ? generated.content
+      : prompt
+        ? previewHtml({ projectName, prompt, stack: settings.stack })
+        : null;
+    if (!raw) return null;
+    // The preview is sandboxed (no same-origin access to this app), so give
+    // generated pages an in-memory storage they can use without crashing.
+    const shim = `<script>(function(){function S(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}try{window.localStorage}catch(e){Object.defineProperty(window,"localStorage",{value:S()});Object.defineProperty(window,"sessionStorage",{value:S()})}})();</script>`;
+    return /<head[^>]*>/i.test(raw) ? raw.replace(/<head[^>]*>/i, (m) => m + shim) : shim + raw;
   }, [generated, prompt, projectName, settings.stack]);
 
   useEffect(() => {

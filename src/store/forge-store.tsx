@@ -677,7 +677,8 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     if (runStatus !== "running") return;
     const interval = window.setInterval(() => {
       const next = agentsRef.current.map((a) => ({ ...a }));
-      const active = next.filter((a) => a.status !== "done").slice(0, Math.max(1, concurrency));
+      // Fast mode: every agent works in parallel so AI calls overlap.
+      const active = next.filter((a) => a.status !== "done");
       if (active.length === 0) return;
 
       for (const current of active) {
@@ -687,7 +688,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
           persistLog(def.name, def.activity.replace("...", " started"));
         }
         if (current.progress < 90) {
-          current.progress = Math.min(90, current.progress + 10 + Math.random() * 18);
+          current.progress = Math.min(90, current.progress + 30 + Math.random() * 30);
         } else if (!inflightRef.current.has(def.key)) {
           // Ready to produce: hand the work to the AI backend and hold at 90%
           // until it answers, then completeAgent() finishes this agent.
@@ -698,7 +699,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
 
       agentsRef.current = next;
       setAgents(next);
-    }, 500);
+    }, 250);
     return () => window.clearInterval(interval);
   }, [runStatus, concurrency, persistLog, runAgentWork]);
 

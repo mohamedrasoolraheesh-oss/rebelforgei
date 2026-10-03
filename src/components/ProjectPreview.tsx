@@ -1,4 +1,4 @@
-import { Maximize2, RotateCw, X } from "lucide-react";
+import { Maximize2, RotateCw, Terminal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { previewHtml } from "@/lib/file-content";
 import { useForge } from "@/store/forge-store";
@@ -22,8 +22,28 @@ export function ProjectPreview() {
     // The preview is sandboxed (no same-origin access to this app), so give
     // generated pages an in-memory storage they can use without crashing.
     const shim = `<script>(function(){function S(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}try{window.localStorage}catch(e){Object.defineProperty(window,"localStorage",{value:S()});Object.defineProperty(window,"sessionStorage",{value:S()})}})();</script>`;
-    return /<head[^>]*>/i.test(raw) ? raw.replace(/<head[^>]*>/i, (m) => m + shim) : shim + raw;
+    // Capture what the generated code actually does when it runs: console
+    // output, uncaught errors and load timing are posted back to this app.
+    const capture = `<script>(function(){var t0=Date.now();function send(l,a){try{parent.postMessage({__forgeRun:1,level:l,text:Array.prototype.map.call(a,function(x){try{return typeof x==="string"?x:JSON.stringify(x)}catch(e){return String(x)}}).join(" ")},"*")}catch(e){}}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){send(l,arguments);return o&&o.apply(console,arguments)}});window.addEventListener("error",function(e){send("error",["Uncaught "+(e.message||"error")+(e.lineno?" (line "+e.lineno+")":"")])});window.addEventListener("unhandledrejection",function(e){send("error",["Unhandled promise rejection: "+(e.reason&&e.reason.message||e.reason)])});window.addEventListener("load",function(){send("system",["Page loaded in "+(Date.now()-t0)+" ms · "+document.querySelectorAll("*").length+" elements · "+document.scripts.length+" scripts executed"])})})();</script>`;
+    const inject = capture + shim;
+    return /<head[^>]*>/i.test(raw) ? raw.replace(/<head[^>]*>/i, (m) => m + inject) : inject + raw;
   }, [generated, prompt, projectName, settings.stack]);
+
+  const [output, setOutput] = useState<{ id: number; level: string; text: string }[]>([]);
+  useEffect(() => {
+    setOutput([]);
+  }, [html, nonce]);
+  useEffect(() => {
+    let id = 0;
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { __forgeRun?: number; level?: string; text?: string } | null;
+      if (!d || d.__forgeRun !== 1 || typeof d.text !== "string") return;
+      const line = { id: ++id + Date.now(), level: String(d.level), text: d.text.slice(0, 500) };
+      setOutput((o) => [...o.slice(-199), line]);
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -112,6 +132,48 @@ export function ProjectPreview() {
       <div className="m-4 overflow-hidden rounded-xl border border-border bg-surface">
         {frame("Project preview", "h-72 w-full border-0 bg-white")}
       </div>
+      {html && (
+        <div className="mx-4 mb-4">
+          <div className="flex items-center justify-between">
+            <p className="flex items-center gap-1.5 text-xs font-semibold">
+              <Terminal className="size-3.5" /> Run output
+            </p>
+            <button
+              type="button"
+              onClick={() => setNonce((n) => n + 1)}
+              className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              Run again
+            </button>
+          </div>
+          <div
+            aria-live="polite"
+            className="mt-2 max-h-40 overflow-y-auto rounded-lg bg-background p-2 font-mono text-xs leading-5 scroll-slim"
+          >
+            {output.length === 0 ? (
+              <p className="text-muted-foreground">Running generated code…</p>
+            ) : (
+              output.map((l) => (
+                <p
+                  key={l.id}
+                  className={
+                    l.level === "error"
+                      ? "break-words text-destructive"
+                      : l.level === "warn"
+                        ? "break-words text-warning"
+                        : l.level === "system"
+                          ? "break-words text-success"
+                          : "break-words text-terminal"
+                  }
+                >
+                  {l.level === "system" ? "✓ " : `[${l.level}] `}
+                  {l.text}
+                </p>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

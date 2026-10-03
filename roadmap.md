@@ -1,4 +1,4 @@
 # Roadmap
-- [ ] Timed full E2E build
+- [x] Timed full E2E build (80s)
 - [x] Run generated code + show real output
-- [ ] Verify chat history persists across refresh
+- [ ] Chat replies persist across refresh — blocked: workspace AI credits exhausted (402)

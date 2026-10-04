@@ -134,6 +134,16 @@ export const runAgentStep = createServerFn({ method: "POST" })
       console.error("agent gateway error", response.status, detail.slice(0, 300));
     }
 
+    // The website gets its own dedicated, raw-HTML generation pass so it is a
+    // complete working product rather than a JSON-escaped prototype.
+    if (def.files.some((f) => f.name === "index.html")) {
+      const site = await generateSite(apiKey, project);
+      if (site) {
+        generated["index.html"] = site;
+        usedAi = true;
+      }
+    }
+
     if (!def.files.length) {
       return { summary, usedAi, files: [] as { id: string; name: string; path: string; kind: string; content: string; createdAt: string }[] };
     }

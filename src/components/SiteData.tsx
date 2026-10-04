@@ -35,7 +35,10 @@ export function SiteData({ projectId }: { projectId: string }) {
 
   const remove = async (id: string) => {
     const { error } = await supabase.from("site_records").delete().eq("id", id);
-    if (error) return toast.error("Could not delete record");
+    if (error) {
+      toast.error("Could not delete record");
+      return;
+    }
     setRecords((r) => (r ?? []).filter((x) => x.id !== id));
   };
 

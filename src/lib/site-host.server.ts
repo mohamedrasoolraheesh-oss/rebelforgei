@@ -38,7 +38,7 @@ export function sdkScript(projectId: string, origin: string) {
   return `<script>(function(){var API=${JSON.stringify(api)};
 function S(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}
 try{window.localStorage.length}catch(e){try{Object.defineProperty(window,"localStorage",{value:S()});Object.defineProperty(window,"sessionStorage",{value:S()})}catch(_){}}
-function add(c,data){return fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({collection:String(c),data:data})}).then(function(r){return r.json()})}
+function add(c,data){return fetch(API,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({collection:String(c),data:data})}).then(function(r){return r.json()})}
 function list(c){return fetch(API+"?collection="+encodeURIComponent(String(c))).then(function(r){return r.json()}).then(function(j){return j.records||[]})}
 window.forge={add:add,list:list};
 document.addEventListener("submit",function(ev){var f=ev.target;if(!f||f.tagName!=="FORM"||f.hasAttribute("data-forge-ignore"))return;ev.preventDefault();var o={};new FormData(f).forEach(function(v,k){o[k]=typeof v==="string"?v:"[file]"});var name=f.getAttribute("name")||f.id||"submissions";

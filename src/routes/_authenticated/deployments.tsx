@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Rocket } from "lucide-react";
+import { Copy, ExternalLink, Rocket } from "lucide-react";
+import { SiteData } from "@/components/SiteData";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -36,7 +37,7 @@ function DeploymentsPage() {
       toast.error(result.error);
       return;
     }
-    toast.success(`${name} released`, { description: "Recorded in your release history." });
+    toast.success(`${name} released`, { description: "Your site is now live at its public link." });
   };
 
   return (
@@ -81,6 +82,9 @@ function DeploymentsPage() {
                       {p.files} files · {p.creditsUsed.toLocaleString()} credits · built{" "}
                       {new Date(p.createdAt).toLocaleString()}
                     </p>
+                    {releases.some((d) => d.status === "live") && (
+                      <LiveLink projectId={p.id} />
+                    )}
                     <button
                       type="button"
                       disabled={busy === p.id}
@@ -94,6 +98,7 @@ function DeploymentsPage() {
                           ? "Cut new release"
                           : "Release"}
                     </button>
+                    {releases.some((d) => d.status === "live") && <SiteData projectId={p.id} />}
                   </li>
                 );
               })}
@@ -132,5 +137,40 @@ function DeploymentsPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+function LiveLink({ projectId }: { projectId: string }) {
+  const url =
+    typeof window === "undefined" ? "" : `${window.location.origin}/api/public/sites/${projectId}`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
+      <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="min-w-0 flex-1 truncate text-xs text-primary hover:underline"
+      >
+        {url}
+      </a>
+      <button
+        type="button"
+        onClick={() => {
+          void navigator.clipboard.writeText(url).then(() => toast.success("Link copied"));
+        }}
+        className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-secondary"
+      >
+        <Copy className="size-3.5" /> Copy
+      </button>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-secondary"
+      >
+        <ExternalLink className="size-3.5" /> Open
+      </a>
+    </div>
   );
 }

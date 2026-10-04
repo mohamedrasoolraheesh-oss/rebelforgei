@@ -19,6 +19,8 @@ import { Route as AuthenticatedDeploymentsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as ApiPublicSitesProjectIdRouteImport } from './routes/api/public/sites/$projectId'
+import { Route as ApiPublicSitesProjectIdDataRouteImport } from './routes/api/public/sites/$projectId.data'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +72,17 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicSitesProjectIdRoute = ApiPublicSitesProjectIdRouteImport.update({
+  id: '/api/public/sites/$projectId',
+  path: '/api/public/sites/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSitesProjectIdDataRoute =
+  ApiPublicSitesProjectIdDataRouteImport.update({
+    id: '/data',
+    path: '/data',
+    getParentRoute: () => ApiPublicSitesProjectIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -81,6 +94,8 @@ export interface FileRoutesByFullPath {
   '/files': typeof AuthenticatedFilesRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
+  '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -92,6 +107,8 @@ export interface FileRoutesByTo {
   '/files': typeof AuthenticatedFilesRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
+  '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,6 +122,8 @@ export interface FileRoutesById {
   '/_authenticated/files': typeof AuthenticatedFilesRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
+  '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,6 +137,8 @@ export interface FileRouteTypes {
     | '/files'
     | '/projects'
     | '/settings'
+    | '/api/public/sites/$projectId'
+    | '/api/public/sites/$projectId/data'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -129,6 +150,8 @@ export interface FileRouteTypes {
     | '/files'
     | '/projects'
     | '/settings'
+    | '/api/public/sites/$projectId'
+    | '/api/public/sites/$projectId/data'
   id:
     | '__root__'
     | '/'
@@ -141,12 +164,15 @@ export interface FileRouteTypes {
     | '/_authenticated/files'
     | '/_authenticated/projects'
     | '/_authenticated/settings'
+    | '/api/public/sites/$projectId'
+    | '/api/public/sites/$projectId/data'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicSitesProjectIdRoute: typeof ApiPublicSitesProjectIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -221,6 +247,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/sites/$projectId': {
+      id: '/api/public/sites/$projectId'
+      path: '/api/public/sites/$projectId'
+      fullPath: '/api/public/sites/$projectId'
+      preLoaderRoute: typeof ApiPublicSitesProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/sites/$projectId/data': {
+      id: '/api/public/sites/$projectId/data'
+      path: '/data'
+      fullPath: '/api/public/sites/$projectId/data'
+      preLoaderRoute: typeof ApiPublicSitesProjectIdDataRouteImport
+      parentRoute: typeof ApiPublicSitesProjectIdRoute
+    }
   }
 }
 
@@ -247,10 +287,25 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiPublicSitesProjectIdRouteChildren {
+  ApiPublicSitesProjectIdDataRoute: typeof ApiPublicSitesProjectIdDataRoute
+}
+
+const ApiPublicSitesProjectIdRouteChildren: ApiPublicSitesProjectIdRouteChildren =
+  {
+    ApiPublicSitesProjectIdDataRoute: ApiPublicSitesProjectIdDataRoute,
+  }
+
+const ApiPublicSitesProjectIdRouteWithChildren =
+  ApiPublicSitesProjectIdRoute._addFileChildren(
+    ApiPublicSitesProjectIdRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicSitesProjectIdRoute: ApiPublicSitesProjectIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

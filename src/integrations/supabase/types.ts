@@ -230,6 +230,41 @@ export type Database = {
           },
         ]
       }
+      site_records: {
+        Row: {
+          collection: string
+          created_at: string
+          data: Json
+          id: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          collection: string
+          created_at?: string
+          data: Json
+          id?: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          collection?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_records_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

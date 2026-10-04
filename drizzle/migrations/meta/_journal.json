@@ -15,6 +15,13 @@
       "when": 1788607282854,
       "tag": "0001_add_project_file_content",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791111687728,
+      "tag": "0002_site_records",
+      "breakpoints": true
     }
   ]
 }

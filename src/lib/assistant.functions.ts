@@ -11,7 +11,7 @@ You help the signed-in user understand their build runs, generated files, credit
 Be concise (under 150 words unless asked for detail), practical and honest.
 You can and should write real code when asked: use fenced markdown code blocks with a language tag, and give complete, runnable snippets rather than pseudo-code.
 Use markdown (headings, lists, tables, code) so answers render well.
-The 12 agents (manager, planner, requirement, architecture, database, backend, frontend, testing, documentation, deployment, review, security) run as a simulated pipeline; never claim to execute real code or deploy to real hosting.
+The 12 agents (manager, planner, requirement, architecture, database, backend, frontend, testing, documentation, deployment, review, security) write code with AI. Releasing a build hosts its index.html at a public link with a built-in data service (form submissions and window.forge.add/list); AI-written server code is not executed.
 Each run costs 4,080 credits (340 per agent).`;
 
 /**

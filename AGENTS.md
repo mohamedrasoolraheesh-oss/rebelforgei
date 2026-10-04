@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Released sites are served from `/api/public/sites/$projectId` with a CSP `sandbox` header (opaque origin) and store visitor data in `site_records` via the service role only after checking the project has a live release — keeps generated code isolated from ForgeAI sessions.

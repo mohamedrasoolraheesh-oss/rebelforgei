@@ -17,7 +17,7 @@ const ROLES: Record<AgentKey, string> = {
   database: "You design a normalized PostgreSQL schema with indexes and constraints.",
   backend: "You write real, runnable backend API code for the chosen stack.",
   frontend:
-    "You write real frontend code. index.html must be a complete, standalone, styled, interactive page for this product (inline CSS and JS, no external assets). When released it is hosted online with a built-in data service: any <form> submission is saved automatically (use the form name attribute as the collection), and scripts can call `await window.forge.add(collection, object)` and `await window.forge.list(collection)` (returns newest-first records) to persist and load shared data — use these instead of localStorage for anything visitors should see across devices, and guard with `if (window.forge)` so the page still works offline.",
+    "Build the complete customer-facing website from every requirement in the product brief, not a prototype or generic mockup. index.html must be a complete, standalone, styled, responsive and interactive website (inline CSS and JS, no external assets); implement the requested pages, workflows, fields and working controls. Do not claim unavailable integrations succeeded. When released it is hosted with a built-in data service: forms save automatically using the form name as the collection, and scripts can call `await window.forge.add(collection, object)` and `await window.forge.list(collection)` (newest-first) for shared data, with an offline fallback.",
   testing: "You write real end-to-end tests covering the main user journeys.",
   documentation: "You write the project README: what it does, setup, scripts, structure.",
   deployment: "You write production deployment configuration for the chosen stack.",
@@ -53,8 +53,8 @@ function parseJson(text: string): GeneratedPayload | null {
 /**
  * Runs one agent of the pipeline against the real AI backend: the model writes
  * the agent's files for this specific project, and the rows are persisted for
- * the signed-in owner. Falls back to locally generated content only if the
- * gateway call fails, so a run never stalls.
+ * the signed-in owner. The customer website is generated as a complete HTML
+ * application and is never replaced with a local mockup on failure.
  */
 export const runAgentStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -95,52 +95,55 @@ export const runAgentStep = createServerFn({ method: "POST" })
     const generated: Record<string, string> = {};
     let usedAi = false;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: "google/gemini-3.7-flash",
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are one specialised agent inside an automated software factory. You output production-quality code and documents for the exact product described. Reply with raw JSON only — no markdown fences, no commentary.",
-          },
-          { role: "user", content: userPrompt },
-        ],
-        response_format: { type: "json_object" },
-      }),
-    });
+    const isWebsiteAgent = def.key === "frontend" && wanted.includes("index.html");
+    if (isWebsiteAgent) {
+      const { generateProjectSite } = await import("@/lib/site-generation.server");
+      generated["index.html"] = await generateProjectSite({
+        apiKey,
+        projectName: project.name,
+        prompt: project.prompt,
+        stack: project.stack,
+      });
+      usedAi = true;
+      summary = "Complete customer website generated from the full product brief";
+    } else {
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: "google/gemini-3.7-flash",
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are one specialised agent inside an automated software factory. You output production-quality code and documents for the exact product described. Reply with raw JSON only — no markdown fences, no commentary.",
+            },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+        }),
+      });
 
-    if (response.status === 429) throw new Error("AI rate limit reached — try again in a moment.");
-    if (response.status === 402) throw new Error("AI credits are exhausted for this workspace.");
+      if (response.status === 429) throw new Error("AI rate limit reached — try again in a moment.");
+      if (response.status === 402) throw new Error("AI credits are exhausted for this workspace.");
 
-    if (response.ok) {
-      const payload = (await response.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const parsed = parseJson(payload.choices?.[0]?.message?.content ?? "");
-      if (parsed) {
-        usedAi = true;
-        if (parsed.summary) summary = parsed.summary.slice(0, 120);
-        for (const file of parsed.files ?? []) {
-          if (file?.name && typeof file.content === "string" && file.content.trim()) {
-            generated[file.name] = file.content;
+      if (response.ok) {
+        const payload = (await response.json()) as {
+          choices?: { message?: { content?: string } }[];
+        };
+        const parsed = parseJson(payload.choices?.[0]?.message?.content ?? "");
+        if (parsed) {
+          usedAi = true;
+          if (parsed.summary) summary = parsed.summary.slice(0, 120);
+          for (const file of parsed.files ?? []) {
+            if (file?.name && typeof file.content === "string" && file.content.trim()) {
+              generated[file.name] = file.content;
+            }
           }
         }
-      }
-    } else {
-      const detail = await response.text();
-      console.error("agent gateway error", response.status, detail.slice(0, 300));
-    }
-
-    // The website gets its own dedicated, raw-HTML generation pass so it is a
-    // complete working product rather than a JSON-escaped prototype.
-    if (def.files.some((f) => f.name === "index.html")) {
-      const site = await generateSite(apiKey, project);
-      if (site) {
-        generated["index.html"] = site;
-        usedAi = true;
+      } else {
+        const detail = await response.text();
+        console.error("agent gateway error", response.status, detail.slice(0, 300));
       }
     }
 

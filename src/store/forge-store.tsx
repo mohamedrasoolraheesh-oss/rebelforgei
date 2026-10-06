@@ -404,8 +404,25 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
   );
 
   const togglePause = useCallback(() => {
-    setRunStatus((s) => (s === "running" ? "paused" : s === "paused" ? "running" : s));
-  }, []);
+    if (runStatus === "running") {
+      setRunStatus("paused");
+      return;
+    }
+    if (runStatus === "paused") {
+      setRunStatus("running");
+      const id = activeProjectId.current;
+      if (id) {
+        void supabase
+          .from("projects")
+          .update({ status: "building" })
+          .eq("id", id)
+          .then(({ error }) => {
+            if (error) console.error("project resume update failed", error.message);
+          });
+        setProjects((prev) => prev.map((project) => (project.id === id ? { ...project, status: "building" } : project)));
+      }
+    }
+  }, [runStatus]);
 
   const reset = useCallback(async () => {
     const id = activeProjectId.current;
@@ -642,8 +659,16 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
           websiteGenerationFailed = true;
           setRunStatus("paused");
           persistLog(def.name, `Website generation failed: ${message}. No website was saved.`);
+          void supabase
+            .from("projects")
+            .update({ status: "interrupted" })
+            .eq("id", projectId)
+            .then(({ error }) => {
+              if (error) console.error("project interruption update failed", error.message);
+            });
+          setProjects((prev) => prev.map((project) => (project.id === projectId ? { ...project, status: "interrupted" } : project)));
           toast.error("Website generation failed", {
-            description: "The build is paused; no prototype was saved. Resume to try again.",
+            description: "The build is paused; no prototype was saved. Resume to retry the website.",
           });
         } else {
           persistLog(def.name, `AI step failed (${message}) — wrote local draft instead`);

@@ -619,6 +619,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
     async (def: AgentDef) => {
       const projectId = activeProjectId.current;
       if (!projectId) return;
+      let websiteGenerationFailed = false;
       try {
         const result = await runStep({ data: { projectId, agentKey: def.key } });
         if (result.files.length) {
@@ -637,8 +638,17 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         persistLog(def.name, result.summary || def.doneMessage);
       } catch (err) {
         const message = err instanceof Error ? err.message : "AI backend unavailable";
-        persistLog(def.name, `AI step failed (${message}) — wrote local draft instead`);
-        if (def.files.length) {
+        if (def.key === "frontend") {
+          websiteGenerationFailed = true;
+          setRunStatus("paused");
+          persistLog(def.name, `Website generation failed: ${message}. No website was saved.`);
+          toast.error("Website generation failed", {
+            description: "The build is paused; no prototype was saved. Resume to try again.",
+          });
+        } else {
+          persistLog(def.name, `AI step failed (${message}) — wrote local draft instead`);
+        }
+        if (def.files.length && def.key !== "frontend") {
           const rows = def.files.map((f) => ({
             project_id: projectId,
             user_id: userId,
@@ -666,7 +676,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         }
       } finally {
         inflightRef.current.delete(def.key);
-        completeAgent(def.key);
+        if (!websiteGenerationFailed) completeAgent(def.key);
       }
     },
     [completeAgent, persistLog, runStep, userId],

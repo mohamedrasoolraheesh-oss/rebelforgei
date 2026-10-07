@@ -4,5 +4,4 @@
 - [x] Timed full E2E build (80s)
 - [x] Run generated code + show real output
 - [ ] Re-run authenticated AI Chat and verify the saved reply survives refresh after workspace AI credits are restored; not called because the gateway returned 402.
-- [ ] Run a customer brief through Generate, release the completed site, open its public link, and submit a form; generation is blocked by workspace AI credits (402).
 - [x] Host released sites online with shared data

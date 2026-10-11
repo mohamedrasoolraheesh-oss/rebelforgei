@@ -1,5 +1,6 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { streamText, type LanguageModel } from "ai";
 import { getRequest } from "@tanstack/react-start/server";
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId } from "./ai-gateway-run-id.server";
 
@@ -17,47 +18,12 @@ Deliver a real product, not a mockup or marketing-only placeholder:
 
 Before writing the document, internally map each requirement to a visible view or working interaction and verify the page is coherent on both phone and desktop. Keep the implementation focused on the complete customer request, not generic dashboard filler.`;
 
-export async function generateProjectSite(input: {
-  apiKey: string;
-  projectName: string;
-  prompt: string;
-  stack: string;
-}): Promise<string> {
-  const request = getRequest();
-  const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey: input.apiKey,
-    headers: {
-      "Lovable-API-Key": input.apiKey,
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
-    fetch: runIdFetch.fetch,
-  });
+function buildUserPrompt(input: { projectName: string; prompt: string; stack: string }): string {
+  return `Customer's complete product requirements:\n${input.prompt}\n\nProduct name: ${input.projectName}\nRequested implementation stack: ${input.stack}\n\nBuild the complete, professional, interactive website that fulfills this exact request. The entire working website must be in this single HTML document.`;
+}
 
-  const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
-    instructions: SITE_INSTRUCTIONS,
-    messages: [
-      {
-        role: "user",
-        content: `Customer's complete product requirements:\n${input.prompt}\n\nProduct name: ${input.projectName}\nRequested implementation stack: ${input.stack}\n\nBuild the complete, professional, interactive website that fulfills this exact request. The entire working website must be in this single HTML document.`,
-      },
-    ],
-    maxRetries: 0,
-    providerOptions: {
-      openai: {
-        forceReasoning: true,
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-        store: false,
-        include: ["reasoning.encrypted_content"],
-      },
-    },
-  });
-
-  const output = await result.text;
-  let html = output.trim().replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "").trim();
+function validateSiteDocument(raw: string): string | null {
+  let html = raw.trim().replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "").trim();
   const documentStart = html.search(/<!doctype html|<html\b/i);
   if (documentStart > 0) html = html.slice(documentStart);
 
@@ -71,9 +37,104 @@ export async function generateProjectSite(input: {
     /<script\b/i.test(html) &&
     /<\/html>\s*$/i.test(html);
 
-  if (!isCompleteDocument) {
-    throw new Error("The AI response was incomplete, so no website prototype was saved.");
+  return isCompleteDocument ? html : null;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+export async function generateProjectSite(input: {
+  apiKey: string;
+  projectName: string;
+  prompt: string;
+  stack: string;
+}): Promise<string> {
+  const request = getRequest();
+  const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
+  const openai = createOpenAI({
+    baseURL: "https://ai.gateway.lovable.dev/v1",
+    apiKey: input.apiKey,
+    headers: {
+      "Lovable-API-Key": input.apiKey,
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
+    fetch: runIdFetch.fetch,
+  });
+  const anthropic = createAnthropic({
+    baseURL: "https://ai.gateway.lovable.dev/v1",
+    apiKey: input.apiKey,
+    headers: { "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+    fetch: runIdFetch.fetch,
+  });
+
+  const userPrompt = buildUserPrompt(input);
+
+  // Try each AI in turn: if one fails or returns an incomplete document,
+  // fall back to the next instead of abandoning the build.
+  const attempts: Array<{ name: string; run: () => Promise<string> }> = [
+    {
+      name: "openai/gpt-6-astra",
+      run: async () => {
+        const result = streamText({
+          model: openai.responses("openai/gpt-6-astra"),
+          instructions: SITE_INSTRUCTIONS,
+          messages: [{ role: "user", content: userPrompt }],
+          maxRetries: 0,
+          providerOptions: {
+            openai: {
+              forceReasoning: true,
+              reasoningEffort: "low",
+              reasoningSummary: "auto",
+              store: false,
+              include: ["reasoning.encrypted_content"],
+            },
+          },
+        });
+        return result.text;
+      },
+    },
+    {
+      name: "google/gemini-3.7-flash",
+      run: async () => {
+        const result = streamText({
+          model: openai.chat("google/gemini-3.7-flash") as unknown as LanguageModel,
+          system: SITE_INSTRUCTIONS,
+          messages: [{ role: "user", content: userPrompt }],
+          maxRetries: 0,
+        });
+        return result.text;
+      },
+    },
+    {
+      name: "anthropic/claude-sonnet-5",
+      run: async () => {
+        const result = streamText({
+          model: anthropic("anthropic/claude-sonnet-5"),
+          system: SITE_INSTRUCTIONS,
+          messages: [{ role: "user", content: userPrompt }],
+          maxOutputTokens: 64000,
+          maxRetries: 0,
+        });
+        return result.text;
+      },
+    },
+  ];
+
+  const failures: string[] = [];
+  for (const attempt of attempts) {
+    try {
+      const output = await attempt.run();
+      const html = validateSiteDocument(output);
+      if (html) return html;
+      failures.push(`${attempt.name}: returned an incomplete document`);
+    } catch (error) {
+      failures.push(`${attempt.name}: ${errorMessage(error)}`);
+    }
   }
 
-  return html;
+  throw new Error(
+    `All AI providers failed to generate the website, so nothing was saved. ${failures.join(" | ")}`,
+  );
 }

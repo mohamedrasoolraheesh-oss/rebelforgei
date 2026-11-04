@@ -96,10 +96,10 @@ export async function generateProjectSite(input: {
       },
     },
     {
-      name: "google/gemini-3.7-flash",
+      name: "google/gemini-4-argon",
       run: async () => {
         const result = streamText({
-          model: openai.chat("google/gemini-3.7-flash") as unknown as LanguageModel,
+          model: openai.chat("google/gemini-4-argon") as unknown as LanguageModel,
           system: SITE_INSTRUCTIONS,
           messages: [{ role: "user", content: userPrompt }],
           maxRetries: 0,

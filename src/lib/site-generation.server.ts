@@ -137,7 +137,13 @@ export async function generateProjectSite(input: {
       if (html) return html;
       failures.push(`${attempt.name}: returned an incomplete document`);
     } catch (error) {
-      failures.push(`${attempt.name}: ${errorMessage(error)}`);
+      const message = errorMessage(error);
+      if (isCreditExhaustion(message)) {
+        throw new Error(
+          "AI credits are exhausted for this workspace — add credits in workspace billing settings, then resume the build.",
+        );
+      }
+      failures.push(`${attempt.name}: ${message}`);
     }
   }
 

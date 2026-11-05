@@ -45,6 +45,13 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+// The gateway answers an empty allowance with a failed/empty stream whose
+// SDK message ("No output generated…") hides the cause. Detect it and stop
+// the whole fallback chain — other providers fail identically.
+function isCreditExhaustion(text: string): boolean {
+  return /insufficient|credit|quota|exhaust|payment required|\b402\b/i.test(text);
+}
+
 export async function generateProjectSite(input: {
   apiKey: string;
   projectName: string;

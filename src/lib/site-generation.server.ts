@@ -45,6 +45,13 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+// The gateway answers an empty allowance with a failed/empty stream whose
+// SDK message ("No output generated…") hides the cause. Detect it and stop
+// the whole fallback chain — other providers fail identically.
+function isCreditExhaustion(text: string): boolean {
+  return /insufficient|credit|quota|exhaust|payment required|\b402\b/i.test(text);
+}
+
 export async function generateProjectSite(input: {
   apiKey: string;
   projectName: string;
@@ -130,7 +137,13 @@ export async function generateProjectSite(input: {
       if (html) return html;
       failures.push(`${attempt.name}: returned an incomplete document`);
     } catch (error) {
-      failures.push(`${attempt.name}: ${errorMessage(error)}`);
+      const message = errorMessage(error);
+      if (isCreditExhaustion(message)) {
+        throw new Error(
+          "AI credits are exhausted for this workspace — add credits in workspace billing settings, then resume the build.",
+        );
+      }
+      failures.push(`${attempt.name}: ${message}`);
     }
   }
 

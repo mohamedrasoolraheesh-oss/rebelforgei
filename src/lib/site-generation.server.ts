@@ -77,6 +77,11 @@ export async function generateProjectSite(input: {
   });
 
   const userPrompt = buildUserPrompt(input);
+  // streamText hides the real gateway error behind "No output generated"; keep it.
+  let streamError: unknown = null;
+  const onError = ({ error }: { error: unknown }) => {
+    streamError = error;
+  };
 
   // Try each AI in turn: if one fails or returns an incomplete document,
   // fall back to the next instead of abandoning the build.
@@ -89,6 +94,7 @@ export async function generateProjectSite(input: {
           instructions: SITE_INSTRUCTIONS,
           messages: [{ role: "user", content: userPrompt }],
           maxRetries: 0,
+          onError,
           providerOptions: {
             openai: {
               forceReasoning: true,
@@ -110,6 +116,7 @@ export async function generateProjectSite(input: {
           system: SITE_INSTRUCTIONS,
           messages: [{ role: "user", content: userPrompt }],
           maxRetries: 0,
+          onError,
         });
         return result.text;
       },
@@ -123,6 +130,7 @@ export async function generateProjectSite(input: {
           messages: [{ role: "user", content: userPrompt }],
           maxOutputTokens: 64000,
           maxRetries: 0,
+          onError,
         });
         return result.text;
       },
@@ -137,7 +145,11 @@ export async function generateProjectSite(input: {
       if (html) return html;
       failures.push(`${attempt.name}: returned an incomplete document`);
     } catch (error) {
-      const message = errorMessage(error);
+      const underlying = streamError as { statusCode?: number; message?: string } | null;
+      streamError = null;
+      const message = underlying
+        ? `${underlying.statusCode ? `HTTP ${underlying.statusCode}: ` : ""}${errorMessage(underlying)}`
+        : errorMessage(error);
       if (isCreditExhaustion(message)) {
         throw new Error(
           "AI credits are exhausted for this workspace — add credits in workspace billing settings, then resume the build.",

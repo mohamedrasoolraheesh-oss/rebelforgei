@@ -1,4 +1,8 @@
 # Roadmap
+- [ ] Repair saved website recovery and make generation failure diagnostics explicit.
+- [ ] Add owner-scoped saved prototypes with an automatically saved support-assistant demo for existing and new users.
+- [ ] Add prototype create, edit, duplicate, delete, live preview, filtering, analytics, assistant demo, and usable navigation.
+- [ ] Verify prototype persistence and CRUD, preview behavior, mobile layout, and current build/runtime signals.
 - [x] Generate complete, AI-built functional websites from customer requirements; pause without saving a prototype on website-generation failures.
 - [x] Website-generation fallback chain: if the primary AI fails or returns an incomplete page, automatically retry with Google (gemini-4-argon), then Claude (claude-sonnet-5); only pause the build if all three fail.
 - [x] Full E2E build with real customer brief (Peak Physio booking site): 24/24 tasks, 14 files, real AI-written index.html, preview rendered, credits deducted and persisted across refresh (~150s).

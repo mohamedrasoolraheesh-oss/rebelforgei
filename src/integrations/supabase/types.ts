@@ -195,6 +195,48 @@ export type Database = {
         }
         Relationships: []
       }
+      prototypes: {
+        Row: {
+          category: string
+          configuration: Json
+          created_at: string
+          description: string
+          generated_content: Json
+          id: string
+          is_demo: boolean
+          prototype_name: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          configuration?: Json
+          created_at?: string
+          description: string
+          generated_content?: Json
+          id?: string
+          is_demo?: boolean
+          prototype_name: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          configuration?: Json
+          created_at?: string
+          description?: string
+          generated_content?: Json
+          id?: string
+          is_demo?: boolean
+          prototype_name?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       run_logs: {
         Row: {
           agent: string

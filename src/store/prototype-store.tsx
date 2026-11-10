@@ -39,10 +39,6 @@ type PrototypeState = {
 
 const PrototypeContext = createContext<PrototypeState | null>(null);
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "The prototype could not be saved.";
-}
-
 export function PrototypeProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [prototypes, setPrototypes] = useState<PrototypeRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,37 +47,59 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const { data, error: readError } = await supabase
+    const [{ data, error: readError }, { data: profile, error: profileError }] = await Promise.all([
+      supabase
       .from("prototypes")
       .select("*")
       .eq("user_id", userId)
-      .order("updated_at", { ascending: false });
+      .order("updated_at", { ascending: false }),
+      supabase.from("profiles").select("prototypes_initialized_at").eq("id", userId).maybeSingle(),
+    ]);
     if (readError) {
       setError(readError.message);
       setLoading(false);
       return;
     }
 
-    if ((data ?? []).length === 0) {
-      const { error: insertError } = await supabase.from("prototypes").insert(makeDemoPrototype(userId));
-      if (insertError && insertError.code !== "23505") {
-        setError(insertError.message);
+    if (profileError) {
+      setError(profileError.message);
+      setLoading(false);
+      return;
+    }
+
+    if (!profile?.prototypes_initialized_at) {
+      let current = data ?? [];
+      if (current.length === 0) {
+        const { error: insertError } = await supabase.from("prototypes").insert(makeDemoPrototype(userId));
+        if (insertError && insertError.code !== "23505") {
+          setError(insertError.message);
+          setLoading(false);
+          return;
+        }
+        const { data: seeded, error: seededError } = await supabase
+          .from("prototypes")
+          .select("*")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false });
+        if (seededError) {
+          setError(seededError.message);
+          setLoading(false);
+          return;
+        }
+        current = seeded ?? [];
+      }
+      const { error: markError } = await supabase
+        .from("profiles")
+        .update({ prototypes_initialized_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (markError) {
+        setError(markError.message);
         setLoading(false);
         return;
       }
-      const { data: seeded, error: seededError } = await supabase
-        .from("prototypes")
-        .select("*")
-        .eq("user_id", userId)
-        .order("updated_at", { ascending: false });
-      if (seededError) {
-        setError(seededError.message);
-        setLoading(false);
-        return;
-      }
-      setPrototypes(seeded ?? []);
+      setPrototypes(current);
     } else {
-      setPrototypes(data);
+      setPrototypes(data ?? []);
     }
     setLoading(false);
   }, [userId]);

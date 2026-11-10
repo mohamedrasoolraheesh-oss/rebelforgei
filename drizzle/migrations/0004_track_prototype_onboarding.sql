@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN prototypes_initialized_at timestamptz;

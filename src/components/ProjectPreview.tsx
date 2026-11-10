@@ -4,20 +4,15 @@ import { previewHtml } from "@/lib/file-content";
 import { useForge } from "@/store/forge-store";
 
 export function ProjectPreview() {
-  const { projectName, prompt, runStatus, files, settings } = useForge();
+  const { projectName, runStatus, files } = useForge();
   const [expanded, setExpanded] = useState(false);
   const [nonce, setNonce] = useState(0);
 
-  // The frontend agent writes a real, standalone index.html into the project.
-  // Once it exists we render exactly that file; before then we render the page
-  // built from the same generator so the preview is never empty mid-run.
+  // Only preview the HTML that was actually saved by the frontend agent. A
+  // locally generated placeholder hid failed saves behind a fake preview.
   const generated = files.find((f) => f.name === "index.html" && f.content);
   const html = useMemo(() => {
-    const raw = generated
-      ? generated.content
-      : prompt
-        ? previewHtml({ projectName, prompt, stack: settings.stack })
-        : null;
+    const raw = generated?.content ?? null;
     if (!raw) return null;
     // The preview is sandboxed (no same-origin access to this app), so give
     // generated pages an in-memory storage they can use without crashing.
@@ -27,7 +22,7 @@ export function ProjectPreview() {
     const capture = `<script>(function(){var t0=Date.now();function send(l,a){try{parent.postMessage({__forgeRun:1,level:l,text:Array.prototype.map.call(a,function(x){try{return typeof x==="string"?x:JSON.stringify(x)}catch(e){return String(x)}}).join(" ")},"*")}catch(e){}}["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){send(l,arguments);return o&&o.apply(console,arguments)}});window.addEventListener("error",function(e){send("error",["Uncaught "+(e.message||"error")+(e.lineno?" (line "+e.lineno+")":"")])});window.addEventListener("unhandledrejection",function(e){send("error",["Unhandled promise rejection: "+(e.reason&&e.reason.message||e.reason)])});window.addEventListener("load",function(){send("system",["Page loaded in "+(Date.now()-t0)+" ms · "+document.querySelectorAll("*").length+" elements · "+document.scripts.length+" scripts executed"])})})();</script>`;
     const inject = capture + shim;
     return /<head[^>]*>/i.test(raw) ? raw.replace(/<head[^>]*>/i, (m) => m + inject) : inject + raw;
-  }, [generated, prompt, projectName, settings.stack]);
+  }, [generated]);
 
   const [output, setOutput] = useState<{ id: number; level: string; text: string }[]>([]);
   useEffect(() => {
@@ -64,8 +59,11 @@ export function ProjectPreview() {
         className={className}
       />
     ) : (
-      <div className="flex h-64 items-center justify-center p-6 text-center text-xs text-muted-foreground">
-        Describe a project and start a build — the generated site appears here.
+        <div className="flex h-64 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">
+          {runStatus === "running" ? "Your website is being generated" : "No saved website in this project yet"}
+        </span>
+        <span>When the website file is saved, its real content will appear here.</span>
       </div>
     );
 
@@ -113,10 +111,8 @@ export function ProjectPreview() {
             {generated
               ? "index.html"
               : runStatus === "running"
-                ? "building…"
-                : html
-                  ? "draft"
-                  : "no build yet"}
+                ? "waiting for saved website"
+                : "not saved"}
           </span>
           <button
             type="button"

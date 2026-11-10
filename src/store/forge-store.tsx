@@ -254,8 +254,9 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         })),
       );
 
-      // Restore the most recent interrupted run so its logs and files stay visible.
-      const resume = stale[0] ?? null;
+      // Restore the latest workspace after every refresh, not only while its
+      // database status is still building. This keeps saved websites visible.
+      const resume = stale[0] ?? rows[0] ?? null;
       if (resume) {
         const [logRes, fileRes] = await Promise.all([
           supabase
@@ -297,7 +298,14 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
 
         // Agents that already logged their completion message are done.
         const restored = AGENTS.map((def) => {
-          const done = logRows.some((l) => l.agent === def.name && l.message === def.doneMessage);
+          const done =
+            resume.status === "completed" ||
+            logRows.some(
+              (l) =>
+                l.agent === def.name &&
+                !l.message.includes("generation failed") &&
+                !l.message.endsWith(" started"),
+            );
           return {
             key: def.key,
             status: (done ? "done" : "pending") as AgentStatus,
@@ -658,7 +666,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         if (def.key === "frontend") {
           websiteGenerationFailed = true;
           setRunStatus("paused");
-          persistLog(def.name, `Website generation failed: ${message}. No website was saved.`);
+          persistLog(def.name, `Website was not saved: ${message}`);
           void supabase
             .from("projects")
             .update({ status: "interrupted" })
@@ -667,9 +675,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
               if (error) console.error("project interruption update failed", error.message);
             });
           setProjects((prev) => prev.map((project) => (project.id === projectId ? { ...project, status: "interrupted" } : project)));
-          toast.error("Website generation failed", {
-            description: "The build is paused; no prototype was saved. Resume to retry the website.",
-          });
+          toast.error("Website was not saved", { description: message });
         } else {
           persistLog(def.name, `AI step failed (${message}) — wrote local draft instead`);
         }

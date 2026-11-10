@@ -85,6 +85,7 @@ export type Database = {
           email: string | null
           id: string
           notify: boolean
+          prototypes_initialized_at: string | null
           stack: string
           updated_at: string
         }
@@ -96,6 +97,7 @@ export type Database = {
           email?: string | null
           id: string
           notify?: boolean
+          prototypes_initialized_at?: string | null
           stack?: string
           updated_at?: string
         }
@@ -107,6 +109,7 @@ export type Database = {
           email?: string | null
           id?: string
           notify?: boolean
+          prototypes_initialized_at?: string | null
           stack?: string
           updated_at?: string
         }

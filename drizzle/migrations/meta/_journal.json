@@ -29,6 +29,13 @@
       "when": 1794161200164,
       "tag": "0003_create_prototypes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794306584888,
+      "tag": "0004_track_prototype_onboarding",
+      "breakpoints": true
     }
   ]
 }

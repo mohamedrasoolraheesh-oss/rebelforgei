@@ -12,13 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAgentsRouteImport } from './routes/_authenticated/agents'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
+import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeploymentsRouteImport } from './routes/_authenticated/deployments'
 import { Route as AuthenticatedFilesRouteImport } from './routes/_authenticated/files'
+import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedPrototypesRouteImport } from './routes/_authenticated/prototypes'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedTemplatesRouteImport } from './routes/_authenticated/templates'
+import { Route as AuthenticatedPrototypesPrototypeIdRouteImport } from './routes/_authenticated/prototypes.$prototypeId'
+import { Route as AuthenticatedPrototypesNewRouteImport } from './routes/_authenticated/prototypes.new'
 import { Route as ApiPublicSitesProjectIdRouteImport } from './routes/api/public/sites/$projectId'
 import { Route as ApiPublicSitesProjectIdDataRouteImport } from './routes/api/public/sites/$projectId.data'
 
@@ -36,9 +44,24 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAgentsRoute = AuthenticatedAgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
@@ -62,9 +85,19 @@ const AuthenticatedFilesRoute = AuthenticatedFilesRouteImport.update({
   path: '/files',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedHelpRoute = AuthenticatedHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPrototypesRoute = AuthenticatedPrototypesRouteImport.update({
+  id: '/prototypes',
+  path: '/prototypes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -72,6 +105,23 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTemplatesRoute = AuthenticatedTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPrototypesPrototypeIdRoute =
+  AuthenticatedPrototypesPrototypeIdRouteImport.update({
+    id: '/$prototypeId',
+    path: '/$prototypeId',
+    getParentRoute: () => AuthenticatedPrototypesRoute,
+  } as any)
+const AuthenticatedPrototypesNewRoute =
+  AuthenticatedPrototypesNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedPrototypesRoute,
+  } as any)
 const ApiPublicSitesProjectIdRoute = ApiPublicSitesProjectIdRouteImport.update({
   id: '/api/public/sites/$projectId',
   path: '/api/public/sites/$projectId',
@@ -87,26 +137,42 @@ const ApiPublicSitesProjectIdDataRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/activity': typeof AuthenticatedActivityRoute
   '/agents': typeof AuthenticatedAgentsRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/chat': typeof AuthenticatedChatRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deployments': typeof AuthenticatedDeploymentsRoute
   '/files': typeof AuthenticatedFilesRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
+  '/templates': typeof AuthenticatedTemplatesRoute
+  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/prototypes/new': typeof AuthenticatedPrototypesNewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/activity': typeof AuthenticatedActivityRoute
   '/agents': typeof AuthenticatedAgentsRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/chat': typeof AuthenticatedChatRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deployments': typeof AuthenticatedDeploymentsRoute
   '/files': typeof AuthenticatedFilesRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
+  '/templates': typeof AuthenticatedTemplatesRoute
+  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/prototypes/new': typeof AuthenticatedPrototypesNewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
@@ -115,13 +181,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/agents': typeof AuthenticatedAgentsRoute
+  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
+  '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deployments': typeof AuthenticatedDeploymentsRoute
   '/_authenticated/files': typeof AuthenticatedFilesRoute
+  '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/_authenticated/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/templates': typeof AuthenticatedTemplatesRoute
+  '/_authenticated/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/_authenticated/prototypes/new': typeof AuthenticatedPrototypesNewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
@@ -130,26 +204,42 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/activity'
     | '/agents'
+    | '/analytics'
+    | '/assistant'
     | '/chat'
     | '/dashboard'
     | '/deployments'
     | '/files'
+    | '/help'
     | '/projects'
+    | '/prototypes'
     | '/settings'
+    | '/templates'
+    | '/prototypes/$prototypeId'
+    | '/prototypes/new'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/activity'
     | '/agents'
+    | '/analytics'
+    | '/assistant'
     | '/chat'
     | '/dashboard'
     | '/deployments'
     | '/files'
+    | '/help'
     | '/projects'
+    | '/prototypes'
     | '/settings'
+    | '/templates'
+    | '/prototypes/$prototypeId'
+    | '/prototypes/new'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   id:
@@ -157,13 +247,21 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/activity'
     | '/_authenticated/agents'
+    | '/_authenticated/analytics'
+    | '/_authenticated/assistant'
     | '/_authenticated/chat'
     | '/_authenticated/dashboard'
     | '/_authenticated/deployments'
     | '/_authenticated/files'
+    | '/_authenticated/help'
     | '/_authenticated/projects'
+    | '/_authenticated/prototypes'
     | '/_authenticated/settings'
+    | '/_authenticated/templates'
+    | '/_authenticated/prototypes/$prototypeId'
+    | '/_authenticated/prototypes/new'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   fileRoutesById: FileRoutesById
@@ -198,11 +296,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/activity': {
+      id: '/_authenticated/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof AuthenticatedActivityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/agents': {
       id: '/_authenticated/agents'
       path: '/agents'
       fullPath: '/agents'
       preLoaderRoute: typeof AuthenticatedAgentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/assistant': {
+      id: '/_authenticated/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AuthenticatedAssistantRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/chat': {
@@ -233,11 +352,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFilesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/help': {
+      id: '/_authenticated/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof AuthenticatedHelpRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/projects': {
       id: '/_authenticated/projects'
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof AuthenticatedProjectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/prototypes': {
+      id: '/_authenticated/prototypes'
+      path: '/prototypes'
+      fullPath: '/prototypes'
+      preLoaderRoute: typeof AuthenticatedPrototypesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -246,6 +379,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/templates': {
+      id: '/_authenticated/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof AuthenticatedTemplatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/prototypes/$prototypeId': {
+      id: '/_authenticated/prototypes/$prototypeId'
+      path: '/$prototypeId'
+      fullPath: '/prototypes/$prototypeId'
+      preLoaderRoute: typeof AuthenticatedPrototypesPrototypeIdRouteImport
+      parentRoute: typeof AuthenticatedPrototypesRoute
+    }
+    '/_authenticated/prototypes/new': {
+      id: '/_authenticated/prototypes/new'
+      path: '/new'
+      fullPath: '/prototypes/new'
+      preLoaderRoute: typeof AuthenticatedPrototypesNewRouteImport
+      parentRoute: typeof AuthenticatedPrototypesRoute
     }
     '/api/public/sites/$projectId': {
       id: '/api/public/sites/$projectId'
@@ -264,24 +418,53 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedPrototypesRouteChildren {
+  AuthenticatedPrototypesPrototypeIdRoute: typeof AuthenticatedPrototypesPrototypeIdRoute
+  AuthenticatedPrototypesNewRoute: typeof AuthenticatedPrototypesNewRoute
+}
+
+const AuthenticatedPrototypesRouteChildren: AuthenticatedPrototypesRouteChildren =
+  {
+    AuthenticatedPrototypesPrototypeIdRoute:
+      AuthenticatedPrototypesPrototypeIdRoute,
+    AuthenticatedPrototypesNewRoute: AuthenticatedPrototypesNewRoute,
+  }
+
+const AuthenticatedPrototypesRouteWithChildren =
+  AuthenticatedPrototypesRoute._addFileChildren(
+    AuthenticatedPrototypesRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
   AuthenticatedAgentsRoute: typeof AuthenticatedAgentsRoute
+  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
+  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeploymentsRoute: typeof AuthenticatedDeploymentsRoute
   AuthenticatedFilesRoute: typeof AuthenticatedFilesRoute
+  AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
+  AuthenticatedPrototypesRoute: typeof AuthenticatedPrototypesRouteWithChildren
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedTemplatesRoute: typeof AuthenticatedTemplatesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedActivityRoute: AuthenticatedActivityRoute,
   AuthenticatedAgentsRoute: AuthenticatedAgentsRoute,
+  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
+  AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeploymentsRoute: AuthenticatedDeploymentsRoute,
   AuthenticatedFilesRoute: AuthenticatedFilesRoute,
+  AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
+  AuthenticatedPrototypesRoute: AuthenticatedPrototypesRouteWithChildren,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedTemplatesRoute: AuthenticatedTemplatesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

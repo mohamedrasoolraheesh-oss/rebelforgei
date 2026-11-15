@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json, Tables } from "@/integrations/supabase/types";
+import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 import {
   makeDemoPrototype,
   makeNewPrototypeContent,
@@ -125,8 +125,8 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
           category: draft.category,
           status: draft.status ?? "active",
           is_demo: false,
-          configuration: (draft.configuration ?? { template: content.template }) as Json,
-          generated_content: content as unknown as Json,
+          configuration: draft.configuration ?? { template: content.template },
+          generated_content: content as unknown as import("@/integrations/supabase/types").Json,
         })
         .select("*")
         .single();
@@ -139,22 +139,22 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
 
   const update = useCallback<PrototypeState["update"]>(
     async (id, draft) => {
-      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      const patch: TablesUpdate<"prototypes"> = { updated_at: new Date().toISOString() };
       if (draft.prototype_name !== undefined) {
         const name = draft.prototype_name.trim();
         if (!name || name.length > 100) return { ok: false, error: "Enter a name under 100 characters." };
-        patch.prototype_name = name;
+        patch["prototype_name"] = name;
       }
       if (draft.description !== undefined) {
         const description = draft.description.trim();
         if (!description || description.length > 2000)
           return { ok: false, error: "Enter a description under 2,000 characters." };
-        patch.description = description;
+        patch["description"] = description;
       }
-      if (draft.category !== undefined) patch.category = draft.category;
-      if (draft.status !== undefined) patch.status = draft.status;
-      if (draft.configuration !== undefined) patch.configuration = draft.configuration as Json;
-      if (draft.generated_content !== undefined) patch.generated_content = draft.generated_content as unknown as Json;
+      if (draft.category !== undefined) patch["category"] = draft.category;
+      if (draft.status !== undefined) patch["status"] = draft.status;
+      if (draft.configuration !== undefined) patch["configuration"] = draft.configuration as import("@/integrations/supabase/types").Json;
+      if (draft.generated_content !== undefined) patch["generated_content"] = draft.generated_content as unknown as import("@/integrations/supabase/types").Json;
       const { data, error: updateError } = await supabase
         .from("prototypes")
         .update(patch)

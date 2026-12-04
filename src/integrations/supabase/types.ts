@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -22,6 +22,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -48,6 +49,7 @@ export type Database = {
           user_id: string
           version: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           environment?: string
@@ -89,6 +91,7 @@ export type Database = {
           stack: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           concurrency?: number
           created_at?: string
@@ -126,6 +129,7 @@ export type Database = {
           project_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string
@@ -170,6 +174,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -201,10 +206,10 @@ export type Database = {
       prototypes: {
         Row: {
           category: string
-          configuration: Json
+          configuration: NonNullable<Json>
           created_at: string
           description: string
-          generated_content: Json
+          generated_content: NonNullable<Json>
           id: string
           is_demo: boolean
           prototype_name: string
@@ -212,12 +217,13 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
-          configuration?: Json
+          configuration?: NonNullable<Json>
           created_at?: string
           description: string
-          generated_content?: Json
+          generated_content?: NonNullable<Json>
           id?: string
           is_demo?: boolean
           prototype_name: string
@@ -227,10 +233,10 @@ export type Database = {
         }
         Update: {
           category?: string
-          configuration?: Json
+          configuration?: NonNullable<Json>
           created_at?: string
           description?: string
-          generated_content?: Json
+          generated_content?: NonNullable<Json>
           id?: string
           is_demo?: boolean
           prototype_name?: string
@@ -249,6 +255,7 @@ export type Database = {
           project_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agent: string
           created_at?: string
@@ -279,15 +286,16 @@ export type Database = {
         Row: {
           collection: string
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           project_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           collection: string
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           id?: string
           project_id: string
           user_id: string
@@ -295,7 +303,7 @@ export type Database = {
         Update: {
           collection?: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           project_id?: string
           user_id?: string

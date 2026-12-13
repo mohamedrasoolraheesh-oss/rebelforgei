@@ -88,10 +88,9 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
         }
         current = seeded ?? [];
       }
-      const { error: markError } = await supabase
-        .from("profiles")
-        .update({ prototypes_initialized_at: new Date().toISOString() })
-        .eq("id", userId);
+      const { error: markError } = await supabase.rpc("initialize_prototypes", {
+        p_user_id: userId,
+      });
       if (markError) {
         setError(markError.message);
         setLoading(false);

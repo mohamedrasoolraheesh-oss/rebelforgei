@@ -21,6 +21,7 @@ import {
   type FileKind,
 } from "@/lib/forge-data";
 import { contentFor } from "@/lib/file-content";
+import { hasSavedAgentOutput } from "@/lib/project-recovery";
 import { runAgentStep } from "@/lib/agents.functions";
 
 export interface AgentState {
@@ -298,14 +299,14 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
 
         // Agents that already logged their completion message are done.
         const restored = AGENTS.map((def) => {
-          const done =
-            resume.status === "completed" ||
-            logRows.some(
-              (l) =>
-                l.agent === def.name &&
-                !l.message.includes("generation failed") &&
-                !l.message.endsWith(" started"),
-            );
+          const done = hasSavedAgentOutput({
+            agentName: def.name,
+            doneMessage: def.doneMessage,
+            requiredFiles: def.files.map((file) => file.name),
+            savedFileNames: (fileRes.data ?? []).map((file) => file.name),
+            logs: logRows,
+            projectStatus: resume.status,
+          });
           return {
             key: def.key,
             status: (done ? "done" : "pending") as AgentStatus,
@@ -318,7 +319,7 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
         setPrompt(resume.prompt);
         setProjectName(resume.name);
         ctxRef.current = { projectName: resume.name, prompt: resume.prompt, stack: resume.stack };
-        setRunStatus("paused");
+        setRunStatus(resume.status === "completed" ? "completed" : "paused");
       }
 
       setHydrated(true);
@@ -558,7 +559,14 @@ export function ForgeProvider({ userId, children }: { userId: string; children: 
       );
 
       const restored = AGENTS.map((def) => {
-        const done = logRows.some((l) => l.agent === def.name && l.message === def.doneMessage);
+        const done = hasSavedAgentOutput({
+          agentName: def.name,
+          doneMessage: def.doneMessage,
+          requiredFiles: def.files.map((file) => file.name),
+          savedFileNames: (fileRes.data ?? []).map((file) => file.name),
+          logs: logRows,
+          projectStatus: project.status,
+        });
         return {
           key: def.key,
           status: (done ? "done" : "pending") as AgentStatus,

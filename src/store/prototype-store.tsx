@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
+import type { Json, Tables, TablesUpdate } from "@/integrations/supabase/types";
 import {
   makeDemoPrototype,
   makeNewPrototypeContent,
@@ -17,12 +17,14 @@ import {
 } from "@/lib/prototype-data";
 
 export type PrototypeRow = Tables<"prototypes">;
+type JsonObject = { [key: string]: Json | undefined };
+type NonNullJson = Exclude<Json, null>;
 export type PrototypeDraft = {
   prototype_name: string;
   description: string;
   category: PrototypeCategory;
   status?: string;
-  configuration?: Record<string, unknown>;
+  configuration?: JsonObject;
   generated_content?: PrototypeContent;
 };
 type SaveResult = { ok: true; prototype?: PrototypeRow } | { ok: false; error: string };
@@ -49,10 +51,10 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
     setError(null);
     const [{ data, error: readError }, { data: profile, error: profileError }] = await Promise.all([
       supabase
-      .from("prototypes")
-      .select("*")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false }),
+        .from("prototypes")
+        .select("*")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false }),
       supabase.from("profiles").select("prototypes_initialized_at").eq("id", userId).maybeSingle(),
     ]);
     if (readError) {
@@ -88,9 +90,10 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
         }
         current = seeded ?? [];
       }
-      const { error: markError } = await supabase.rpc("initialize_prototypes", {
-        p_user_id: userId,
-      });
+      const { error: markError } = await supabase
+        .from("profiles")
+        .update({ prototypes_initialized_at: new Date().toISOString() })
+        .eq("id", userId);
       if (markError) {
         setError(markError.message);
         setLoading(false);
@@ -125,7 +128,7 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
           status: draft.status ?? "active",
           is_demo: false,
           configuration: draft.configuration ?? { template: content.template },
-          generated_content: content as unknown as import("@/integrations/supabase/types").Json,
+          generated_content: content as unknown as NonNullJson,
         })
         .select("*")
         .single();
@@ -152,8 +155,8 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
       }
       if (draft.category !== undefined) patch["category"] = draft.category;
       if (draft.status !== undefined) patch["status"] = draft.status;
-      if (draft.configuration !== undefined) patch["configuration"] = draft.configuration as import("@/integrations/supabase/types").Json;
-      if (draft.generated_content !== undefined) patch["generated_content"] = draft.generated_content as unknown as import("@/integrations/supabase/types").Json;
+      if (draft.configuration !== undefined) patch["configuration"] = draft.configuration as NonNullJson;
+      if (draft.generated_content !== undefined) patch["generated_content"] = draft.generated_content as unknown as NonNullJson;
       const { data, error: updateError } = await supabase
         .from("prototypes")
         .update(patch)
@@ -177,7 +180,7 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
         description: source.description,
         category: source.category as PrototypeCategory,
         status: source.status,
-        configuration: source.configuration as Record<string, unknown>,
+        configuration: source.configuration as JsonObject,
         generated_content: source.generated_content as unknown as PrototypeContent,
       });
     },

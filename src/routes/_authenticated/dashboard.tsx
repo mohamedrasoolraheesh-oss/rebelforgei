@@ -7,6 +7,7 @@ import { AgentWorkflow } from "@/components/AgentWorkflow";
 import { LiveOutput } from "@/components/LiveOutput";
 import { GeneratedFiles } from "@/components/GeneratedFiles";
 import { ProjectPreview } from "@/components/ProjectPreview";
+import { PrototypeOverview } from "@/components/PrototypeOverview";
 import { TEMPLATES, TOTAL_TASKS } from "@/lib/forge-data";
 import { CREDITS_PER_RUN, useForge } from "@/store/forge-store";
 
@@ -64,6 +65,7 @@ function Dashboard() {
     <AppShell title="Build complete software with AI agents">
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="min-w-0 space-y-6">
+          <PrototypeOverview />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">New Project</h2>

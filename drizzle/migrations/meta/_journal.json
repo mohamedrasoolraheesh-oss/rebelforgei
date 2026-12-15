@@ -36,6 +36,13 @@
       "when": 1794306584888,
       "tag": "0004_track_prototype_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797357774731,
+      "tag": "0005_seed_support_demo_on_signup",
+      "breakpoints": true
     }
   ]
 }

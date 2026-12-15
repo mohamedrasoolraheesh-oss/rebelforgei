@@ -11,11 +11,13 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   PanelsTopLeft,
   Radar,
   Rocket,
   Settings,
   Sparkles,
+  Sun,
   WandSparkles,
   X,
   type LucideIcon,
@@ -28,7 +30,7 @@ import { CREDITS_LIMIT, useForge } from "@/store/forge-store";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+  { to: "/dashboard", label: "Overview", icon: LayoutGrid },
   { to: "/prototypes", label: "My Prototypes", icon: PanelsTopLeft },
   { to: "/prototypes/new", label: "Create Prototype", icon: WandSparkles },
   { to: "/assistant", label: "AI Assistant", icon: MessageSquare },
@@ -52,9 +54,26 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   const [open, setOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const notifRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("forgeai-theme");
+    const next = saved === "light" ? "light" : "dark";
+    document.documentElement.classList.toggle("light", next === "light");
+    document.documentElement.classList.toggle("dark", next === "dark");
+    setTheme(next);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("light", next === "light");
+    document.documentElement.classList.toggle("dark", next === "dark");
+    window.localStorage.setItem("forgeai-theme", next);
+    setTheme(next);
+  };
 
   // Escape closes whichever overlay is open; click-outside closes the panels.
   useEffect(() => {
@@ -125,7 +144,9 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3 scroll-slim">
           {NAV.map((item) => {
-            const active = pathname === item.to;
+            const active = pathname === item.to || (
+              item.to === "/prototypes" && pathname.startsWith("/prototypes/") && pathname !== "/prototypes/new"
+            );
             return (
               <Link
                 key={item.to}
@@ -188,6 +209,15 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             {title}
           </h1>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="grid size-10 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            >
+              {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </button>
             <div className="relative" ref={notifRef}>
               <button
                 type="button"

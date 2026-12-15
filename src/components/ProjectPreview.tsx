@@ -1,6 +1,5 @@
 import { Maximize2, RotateCw, Terminal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { previewHtml } from "@/lib/file-content";
 import { useForge } from "@/store/forge-store";
 
 export function ProjectPreview() {

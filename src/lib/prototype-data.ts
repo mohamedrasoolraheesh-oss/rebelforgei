@@ -32,8 +32,16 @@ export type PrototypeTicket = {
 export type PrototypeContent = {
   template: string;
   requirements: string;
+  features: string[];
   conversations: PrototypeConversation[];
   tickets: PrototypeTicket[];
+};
+
+const TEMPLATE_FEATURES: Record<string, string[]> = {
+  "support-desk": ["Conversation inbox", "Customer request search", "Support ticket status", "Reply suggestions"],
+  "business-dashboard": ["Operations overview", "KPI summaries", "Category analysis", "Recent activity"],
+  "commerce-store": ["Product discovery", "Product details", "Cart workflow", "Order support"],
+  "blank-workspace": ["Product overview", "Requirements", "Workspace settings", "Next steps"],
 };
 
 const SUPPORT_CONVERSATIONS: PrototypeConversation[] = [
@@ -79,11 +87,13 @@ const SUPPORT_TICKETS: PrototypeTicket[] = [
 ];
 
 export function makePrototypeContent(template: string, requirements = ""): PrototypeContent {
+  const supportTemplate = template === "support-desk";
   return {
     template,
     requirements,
-    conversations: structuredClone(SUPPORT_CONVERSATIONS),
-    tickets: structuredClone(SUPPORT_TICKETS),
+    features: [...(TEMPLATE_FEATURES[template] ?? TEMPLATE_FEATURES["blank-workspace"] ?? [])],
+    conversations: supportTemplate ? structuredClone(SUPPORT_CONVERSATIONS) : [],
+    tickets: supportTemplate ? structuredClone(SUPPORT_TICKETS) : [],
   };
 }
 

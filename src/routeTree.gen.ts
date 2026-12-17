@@ -27,6 +27,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTemplatesRouteImport } from './routes/_authenticated/templates'
 import { Route as AuthenticatedPrototypesPrototypeIdRouteImport } from './routes/_authenticated/prototypes.$prototypeId'
 import { Route as AuthenticatedPrototypesNewRouteImport } from './routes/_authenticated/prototypes.new'
+import { Route as AuthenticatedPrototypesPrototypeIdPreviewRouteImport } from './routes/_authenticated/prototypes.$prototypeId.preview'
 import { Route as ApiPublicSitesProjectIdRouteImport } from './routes/api/public/sites/$projectId'
 import { Route as ApiPublicSitesProjectIdDataRouteImport } from './routes/api/public/sites/$projectId.data'
 
@@ -122,6 +123,12 @@ const AuthenticatedPrototypesNewRoute =
     path: '/new',
     getParentRoute: () => AuthenticatedPrototypesRoute,
   } as any)
+const AuthenticatedPrototypesPrototypeIdPreviewRoute =
+  AuthenticatedPrototypesPrototypeIdPreviewRouteImport.update({
+    id: '/preview',
+    path: '/preview',
+    getParentRoute: () => AuthenticatedPrototypesPrototypeIdRoute,
+  } as any)
 const ApiPublicSitesProjectIdRoute = ApiPublicSitesProjectIdRouteImport.update({
   id: '/api/public/sites/$projectId',
   path: '/api/public/sites/$projectId',
@@ -150,8 +157,9 @@ export interface FileRoutesByFullPath {
   '/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
   '/templates': typeof AuthenticatedTemplatesRoute
-  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRouteWithChildren
   '/prototypes/new': typeof AuthenticatedPrototypesNewRoute
+  '/prototypes/$prototypeId/preview': typeof AuthenticatedPrototypesPrototypeIdPreviewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
@@ -171,8 +179,9 @@ export interface FileRoutesByTo {
   '/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
   '/templates': typeof AuthenticatedTemplatesRoute
-  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRouteWithChildren
   '/prototypes/new': typeof AuthenticatedPrototypesNewRoute
+  '/prototypes/$prototypeId/preview': typeof AuthenticatedPrototypesPrototypeIdPreviewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
@@ -194,8 +203,9 @@ export interface FileRoutesById {
   '/_authenticated/prototypes': typeof AuthenticatedPrototypesRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/templates': typeof AuthenticatedTemplatesRoute
-  '/_authenticated/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRoute
+  '/_authenticated/prototypes/$prototypeId': typeof AuthenticatedPrototypesPrototypeIdRouteWithChildren
   '/_authenticated/prototypes/new': typeof AuthenticatedPrototypesNewRoute
+  '/_authenticated/prototypes/$prototypeId/preview': typeof AuthenticatedPrototypesPrototypeIdPreviewRoute
   '/api/public/sites/$projectId': typeof ApiPublicSitesProjectIdRouteWithChildren
   '/api/public/sites/$projectId/data': typeof ApiPublicSitesProjectIdDataRoute
 }
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/prototypes/$prototypeId'
     | '/prototypes/new'
+    | '/prototypes/$prototypeId/preview'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   fileRoutesByTo: FileRoutesByTo
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/prototypes/$prototypeId'
     | '/prototypes/new'
+    | '/prototypes/$prototypeId/preview'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   id:
@@ -262,6 +274,7 @@ export interface FileRouteTypes {
     | '/_authenticated/templates'
     | '/_authenticated/prototypes/$prototypeId'
     | '/_authenticated/prototypes/new'
+    | '/_authenticated/prototypes/$prototypeId/preview'
     | '/api/public/sites/$projectId'
     | '/api/public/sites/$projectId/data'
   fileRoutesById: FileRoutesById
@@ -401,6 +414,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPrototypesNewRouteImport
       parentRoute: typeof AuthenticatedPrototypesRoute
     }
+    '/_authenticated/prototypes/$prototypeId/preview': {
+      id: '/_authenticated/prototypes/$prototypeId/preview'
+      path: '/preview'
+      fullPath: '/prototypes/$prototypeId/preview'
+      preLoaderRoute: typeof AuthenticatedPrototypesPrototypeIdPreviewRouteImport
+      parentRoute: typeof AuthenticatedPrototypesPrototypeIdRoute
+    }
     '/api/public/sites/$projectId': {
       id: '/api/public/sites/$projectId'
       path: '/api/public/sites/$projectId'
@@ -418,15 +438,30 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedPrototypesPrototypeIdRouteChildren {
+  AuthenticatedPrototypesPrototypeIdPreviewRoute: typeof AuthenticatedPrototypesPrototypeIdPreviewRoute
+}
+
+const AuthenticatedPrototypesPrototypeIdRouteChildren: AuthenticatedPrototypesPrototypeIdRouteChildren =
+  {
+    AuthenticatedPrototypesPrototypeIdPreviewRoute:
+      AuthenticatedPrototypesPrototypeIdPreviewRoute,
+  }
+
+const AuthenticatedPrototypesPrototypeIdRouteWithChildren =
+  AuthenticatedPrototypesPrototypeIdRoute._addFileChildren(
+    AuthenticatedPrototypesPrototypeIdRouteChildren,
+  )
+
 interface AuthenticatedPrototypesRouteChildren {
-  AuthenticatedPrototypesPrototypeIdRoute: typeof AuthenticatedPrototypesPrototypeIdRoute
+  AuthenticatedPrototypesPrototypeIdRoute: typeof AuthenticatedPrototypesPrototypeIdRouteWithChildren
   AuthenticatedPrototypesNewRoute: typeof AuthenticatedPrototypesNewRoute
 }
 
 const AuthenticatedPrototypesRouteChildren: AuthenticatedPrototypesRouteChildren =
   {
     AuthenticatedPrototypesPrototypeIdRoute:
-      AuthenticatedPrototypesPrototypeIdRoute,
+      AuthenticatedPrototypesPrototypeIdRouteWithChildren,
     AuthenticatedPrototypesNewRoute: AuthenticatedPrototypesNewRoute,
   }
 

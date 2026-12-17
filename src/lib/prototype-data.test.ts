@@ -18,3 +18,12 @@ test("prototype content retains all eight requested categories and clearly demo-
   assert.equal(content.requirements, "Need ticket search");
   assert.match(demoReply("Where is my order?"), /Demonstration suggestion/);
 });
+
+test("starter templates save template-specific preview content rather than support-desk filler", () => {
+  const shop = makeNewPrototypeContent("commerce-store", "Show seasonal products");
+  assert.equal(shop.template, "commerce-store");
+  assert.equal(shop.requirements, "Show seasonal products");
+  assert.deepEqual(shop.features, ["Product discovery", "Product details", "Cart workflow", "Order support"]);
+  assert.equal(shop.conversations.length, 0);
+  assert.equal(shop.tickets.length, 0);
+});

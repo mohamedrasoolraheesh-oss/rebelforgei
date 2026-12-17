@@ -3,10 +3,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
+  CalendarDays,
+  Check,
   Copy,
-  ExternalLink,
+  Eye,
   FilePlus2,
   LifeBuoy,
+  ListFilter,
   MessageSquareText,
   Pencil,
   Plus,
@@ -16,11 +19,11 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { usePrototypes, type PrototypeDraft, type PrototypeRow } from "@/store/prototype-store";
+import { usePrototypes, type PrototypeRow } from "@/store/prototype-store";
 import {
   demoReply,
   makeNewPrototypeContent,
@@ -28,7 +31,6 @@ import {
   type PrototypeCategory,
   type PrototypeContent,
   type PrototypeConversation,
-  type PrototypeTicket,
   type TicketStatus,
 } from "@/lib/prototype-data";
 
@@ -39,6 +41,7 @@ function contentOf(prototype: PrototypeRow): PrototypeContent {
   return {
     template: raw?.template ?? "support-desk",
     requirements: raw?.requirements ?? "",
+    features: Array.isArray(raw?.features) ? raw.features : [],
     conversations: Array.isArray(raw?.conversations) ? raw.conversations : [],
     tickets: Array.isArray(raw?.tickets) ? raw.tickets : [],
   };
@@ -88,11 +91,18 @@ export function PrototypesPage() {
   const { prototypes, loading, error, remove } = usePrototypes();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [sort, setSort] = useState("recent");
   const navigate = useNavigate();
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return prototypes.filter((item) => (category === "all" || item.category === category) && (!q || `${item.prototype_name} ${item.description}`.toLowerCase().includes(q)));
-  }, [prototypes, query, category]);
+    return prototypes
+      .filter((item) => (category === "all" || item.category === category) && (!q || `${item.prototype_name} ${item.description}`.toLowerCase().includes(q)))
+      .sort((a, b) => {
+        if (sort === "oldest") return a.created_at.localeCompare(b.created_at);
+        if (sort === "name") return a.prototype_name.localeCompare(b.prototype_name);
+        return b.updated_at.localeCompare(a.updated_at);
+      });
+  }, [prototypes, query, category, sort]);
 
   const deletePrototype = async (prototype: PrototypeRow) => {
     if (!window.confirm(`Delete “${prototype.prototype_name}”? This cannot be undone.`)) return;
@@ -114,7 +124,8 @@ export function PrototypesPage() {
       </section>
       <div className="mb-4 flex flex-wrap gap-3">
         <label className="relative min-w-0 flex-1 sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><span className="sr-only">Search prototypes</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search prototypes…" className="min-h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
-        <select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)} className="min-h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm"><option value="all">All categories</option>{PROTOTYPE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select>
+        <label className="sr-only" htmlFor="prototype-category-filter">Filter by category</label><select id="prototype-category-filter" value={category} onChange={(event) => setCategory(event.target.value)} className="min-h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm"><option value="all">All categories</option>{PROTOTYPE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select>
+        <label className="sr-only" htmlFor="prototype-sort">Sort prototypes</label><select id="prototype-sort" value={sort} onChange={(event) => setSort(event.target.value)} className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="recent">Recently updated</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select>
       </div>
       {loading ? <div className={`${card} p-8 text-sm text-muted-foreground`} role="status">Loading your saved prototypes…</div> : error ? <div className={`${card} p-6`} role="alert"><p className="font-medium">Your prototypes could not be loaded.</p><p className="mt-1 text-sm text-muted-foreground">{error}</p></div> : filtered.length === 0 ? <div className={`${card} p-10 text-center`}><p className="font-semibold">{prototypes.length ? "No prototypes match" : "Create your first prototype"}</p><p className="mt-1 text-sm text-muted-foreground">{prototypes.length ? "Try a different search or category." : "Start with the support-assistant demo or create your own idea."}</p><Button className="mt-4" onClick={() => void navigate({ to: "/prototypes/new" })}><Plus /> Create prototype</Button></div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filtered.map((item) => <PrototypeTile key={item.id} prototype={item} onDelete={(prototype) => void deletePrototype(prototype)} />)}</div>}
     </AppShell>
@@ -134,7 +145,7 @@ export function PrototypeCreatePage() {
   const [category, setCategory] = useState<PrototypeCategory>("Artificial Intelligence");
   const [template, setTemplate] = useState("support-desk");
   const [saving, setSaving] = useState(false);
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
     const result = await create({
@@ -158,7 +169,7 @@ export function PrototypeCreatePage() {
   </form></div></AppShell>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium">{label}{children}</label>; }
+function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium">{label}{children}</label>; }
 
 function usePrototype(prototypeId: string) {
   return usePrototypes().prototypes.find((item) => item.id === prototypeId);
@@ -179,24 +190,59 @@ export function PrototypeDetailPage({ prototypeId }: { prototypeId: string }) {
     if (result.ok) { toast.success("Prototype deleted"); await navigate({ to: "/prototypes" }); }
     else toast.error("Could not delete prototype", { description: result.error });
   };
-  const saveEdit = async (name: string, description: string, category: PrototypeCategory, requirements: string) => {
-    const result = await update(prototype.id, { prototype_name: name, description, category, generated_content: { ...content, requirements } });
+  const saveEdit = async (name: string, description: string, category: PrototypeCategory, status: string, requirements: string) => {
+    const result = await update(prototype.id, { prototype_name: name, description, category, status, generated_content: { ...content, requirements } });
     if (result.ok) { toast.success("Changes saved"); setEditing(false); }
     else toast.error("Could not save changes", { description: result.error });
   };
-  return <AppShell title={prototype.prototype_name}><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Button asChild variant="ghost"><Link to="/prototypes"><ArrowLeft /> My Prototypes</Link></Button><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setEditing((value) => !value)}><Pencil />{editing ? "Close editor" : "Edit"}</Button><Button variant="outline" onClick={() => void duplicate(prototype.id).then(async (result) => { if (!result.ok) toast.error(result.error); else { toast.success("Prototype duplicated"); if (result.prototype) await navigate({ to: "/prototypes/$prototypeId", params: { prototypeId: result.prototype.id } }); } })}><Copy /> Duplicate</Button><Button variant="destructive" onClick={() => void performDelete()}><Trash2 /> Delete</Button></div></div>
+  return <AppShell title={prototype.prototype_name}><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Button asChild variant="ghost"><Link to="/prototypes"><ArrowLeft /> My Prototypes</Link></Button><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/prototypes/$prototypeId/preview" params={{ prototypeId: prototype.id }}><Eye /> Preview</Link></Button><Button variant="outline" onClick={() => setEditing((value) => !value)}><Pencil />{editing ? "Close editor" : "Edit"}</Button><Button variant="outline" onClick={() => void duplicate(prototype.id).then(async (result) => { if (!result.ok) toast.error(result.error); else { toast.success("Prototype duplicated"); if (result.prototype) await navigate({ to: "/prototypes/$prototypeId", params: { prototypeId: result.prototype.id } }); } })}><Copy /> Duplicate</Button><Button variant="destructive" onClick={() => void performDelete()}><Trash2 /> Delete</Button></div></div>
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-primary">{prototype.category}{prototype.is_demo ? " · SAMPLE DATA" : ""}</p><h2 className="mt-1 text-2xl font-bold">{prototype.prototype_name}</h2><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{prototype.description}</p></div><p className="text-xs text-muted-foreground">Updated {new Date(prototype.updated_at).toLocaleString()}</p></div>
     {editing && <PrototypeEditor prototype={prototype} content={content} onSave={saveEdit} />}
     <SupportDashboard prototype={prototype} content={content} onContentChange={(next) => void update(prototype.id, { generated_content: next }).then((result) => result.ok ? toast.success("Prototype saved") : toast.error("Save failed", { description: result.error }))} />
   </AppShell>;
 }
 
-function PrototypeEditor({ prototype, content, onSave }: { prototype: PrototypeRow; content: PrototypeContent; onSave: (name: string, description: string, category: PrototypeCategory, requirements: string) => void }) {
+function PrototypeEditor({ prototype, content, onSave }: { prototype: PrototypeRow; content: PrototypeContent; onSave: (name: string, description: string, category: PrototypeCategory, status: string, requirements: string) => void }) {
   const [name, setName] = useState(prototype.prototype_name);
   const [description, setDescription] = useState(prototype.description);
   const [category, setCategory] = useState(prototype.category as PrototypeCategory);
+  const [status, setStatus] = useState(prototype.status);
   const [requirements, setRequirements] = useState(content.requirements);
-  return <form className={`${card} mb-5 grid gap-4 p-4 sm:grid-cols-2`} onSubmit={(event) => { event.preventDefault(); onSave(name, description, category, requirements); }}><Field label="Name"><input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="field" /></Field><Field label="Category"><select value={category} onChange={(event) => setCategory(event.target.value as PrototypeCategory)} className="field">{PROTOTYPE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field><Field label="Description"><textarea required maxLength={2000} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} className="field resize-y" /></Field><Field label="Requirements"><textarea maxLength={4000} rows={2} value={requirements} onChange={(event) => setRequirements(event.target.value)} className="field resize-y" /></Field><div className="sm:col-span-2"><Button type="submit">Save changes</Button></div></form>;
+  return <form className={`${card} mb-5 grid gap-4 p-4 sm:grid-cols-2`} onSubmit={(event) => { event.preventDefault(); onSave(name, description, category, status, requirements); }}><Field label="Name"><input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} className="field" /></Field><Field label="Category"><select value={category} onChange={(event) => setCategory(event.target.value as PrototypeCategory)} className="field">{PROTOTYPE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field><Field label="Description"><textarea required maxLength={2000} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} className="field resize-y" /></Field><Field label="Status"><select value={status} onChange={(event) => setStatus(event.target.value)} className="field"><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></Field><Field label="Requirements"><textarea maxLength={4000} rows={2} value={requirements} onChange={(event) => setRequirements(event.target.value)} className="field resize-y" /></Field><div className="sm:col-span-2"><Button type="submit">Save changes</Button></div></form>;
+}
+
+export function PrototypePreviewPage({ prototypeId }: { prototypeId: string }) {
+  const { prototypes, loading, error, update } = usePrototypes();
+  const prototype = usePrototype(prototypeId);
+  const [saving, setSaving] = useState(false);
+  if (loading) return <AppShell title="Prototype Preview"><p role="status">Loading saved prototype…</p></AppShell>;
+  if (!prototype) return <AppShell title="Prototype Preview"><div className={`${card} p-8`}><h2 className="text-xl font-semibold">Saved prototype unavailable</h2><p className="mt-2 text-sm text-muted-foreground">{error ?? "This prototype is not available in your account."}</p><Button asChild className="mt-4"><Link to="/prototypes">Return to prototypes</Link></Button></div></AppShell>;
+  const content = contentOf(prototype);
+  const saveSupportChange = async (next: PrototypeContent) => {
+    setSaving(true);
+    const result = await update(prototype.id, { generated_content: next });
+    setSaving(false);
+    if (!result.ok) toast.error("Preview change could not be saved", { description: result.error });
+    else toast.success("Prototype preview saved");
+  };
+  const supportTemplate = content.template === "support-desk";
+  return <AppShell title={`${prototype.prototype_name} · Preview`}>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Button asChild variant="ghost"><Link to="/prototypes/$prototypeId" params={{ prototypeId: prototype.id }}><ArrowLeft /> Workspace</Link></Button><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{saving ? "Saving…" : "Saved preview"}</span><Button asChild variant="outline"><Link to="/prototypes/$prototypeId" params={{ prototypeId: prototype.id }}><Pencil /> Edit prototype</Link></Button></div></div>
+    <div className="mb-5"><p className="text-xs font-semibold uppercase text-primary">{prototype.category}{prototype.is_demo ? " · SAMPLE DATA" : ""}</p><h2 className="mt-1 text-2xl font-bold">{prototype.prototype_name}</h2><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{prototype.description}</p></div>
+    <section className={`${card} overflow-hidden`} aria-label="Saved prototype preview"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4"><div><h3 className="font-semibold">{supportTemplate ? "Support desk" : content.template.replaceAll("-", " ")}</h3><p className="text-xs text-muted-foreground">Interactive preview of the saved prototype content</p></div>{prototype.is_demo && <span className="rounded-sm bg-warning/10 px-2 py-1 text-xs text-warning">Demonstration data</span>}</div>
+      {supportTemplate ? <SupportDashboard prototype={prototype} content={content} onContentChange={(next) => void saveSupportChange(next)} /> : <TemplatePreview prototype={prototype} content={content} onRequirementsChange={(requirements) => void saveSupportChange({ ...content, requirements })} />}
+    </section>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Last modified {new Date(prototype.updated_at).toLocaleString()}</span><span>Changes made in this preview are saved to this prototype.</span></div>
+  </AppShell>;
+}
+
+function TemplatePreview({ prototype, content, onRequirementsChange }: { prototype: PrototypeRow; content: PrototypeContent; onRequirementsChange: (value: string) => void }) {
+  const [requirements, setRequirements] = useState(content.requirements);
+  const [saved, setSaved] = useState(content.requirements);
+  const [selectedFeature, setSelectedFeature] = useState(content.features[0] ?? "Workspace overview");
+  const features = content.features.length ? content.features : ["Workspace overview", "Project requirements", "Settings"];
+  const handleSave = (event: FormEvent) => { event.preventDefault(); onRequirementsChange(requirements); setSaved(requirements); };
+  return <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(240px,0.7fr)]"><div className="space-y-4"><div className="rounded-lg border border-border bg-background p-5"><p className="text-xs font-semibold uppercase text-primary">{prototype.category}</p><h4 className="mt-2 text-xl font-semibold">{prototype.prototype_name}</h4><p className="mt-2 text-sm text-muted-foreground">{prototype.description}</p></div><div className="grid gap-3 sm:grid-cols-2">{features.map((feature) => <button key={feature} type="button" onClick={() => setSelectedFeature(feature)} className={`min-h-20 rounded-lg border p-4 text-left text-sm font-medium ${selectedFeature === feature ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-secondary"}`}><span className="flex items-center justify-between gap-2">{feature}{selectedFeature === feature && <Check className="size-4 text-primary" />}</span><span className="mt-2 block text-xs font-normal text-muted-foreground">Open this saved workflow section</span></button>)}</div><div className="rounded-lg border border-border bg-background p-4"><p className="text-xs font-semibold uppercase text-muted-foreground">Selected section</p><p className="mt-1 font-medium">{selectedFeature}</p><p className="mt-1 text-sm text-muted-foreground">This interactive preview is driven by the selected template and saved project requirements.</p></div></div><aside className="space-y-4"><div className="rounded-lg border border-border bg-background p-4"><h4 className="font-semibold">Prototype configuration</h4><p className="mt-2 text-sm text-muted-foreground">Template: {content.template.replaceAll("-", " ")}</p><p className="mt-1 text-sm text-muted-foreground">Status: {prototype.status}</p><p className="mt-1 text-sm text-muted-foreground">Mode: {prototype.is_demo ? "Demonstration" : "Template-generated"}</p></div><form onSubmit={handleSave} className="rounded-lg border border-border bg-background p-4"><label htmlFor="preview-requirements" className="text-sm font-semibold">Project requirements</label><textarea id="preview-requirements" value={requirements} onChange={(event) => { setRequirements(event.target.value); setSaved(""); }} maxLength={4000} rows={5} placeholder="Describe the important screens, workflows, and interactions." className="mt-2 min-h-28 w-full rounded-md border border-input bg-card p-3 text-sm" /><Button type="submit" className="mt-3" disabled={requirements === saved}><Check /> Save requirements</Button></form></aside></div>;
 }
 
 function SupportDashboard({ prototype, content, onContentChange }: { prototype: PrototypeRow; content: PrototypeContent; onContentChange: (content: PrototypeContent) => void }) {
@@ -209,7 +255,7 @@ function SupportDashboard({ prototype, content, onContentChange }: { prototype: 
   const tickets = content.tickets.filter((ticket) => (status === "all" || ticket.status === status) && `${ticket.subject} ${ticket.customer}`.toLowerCase().includes(search.trim().toLowerCase()));
   const active = content.conversations.find((conversation) => conversation.id === selected);
   const setTicketStatus = (id: string, next: TicketStatus) => onContentChange({ ...content, tickets: content.tickets.map((ticket) => ticket.id === id ? { ...ticket, status: next } : ticket) });
-  const sendMessage = (event: React.FormEvent) => {
+  const sendMessage = (event: FormEvent) => {
     event.preventDefault();
     const message = input.trim();
     if (!message) return;
@@ -275,8 +321,4 @@ export function ActivityPage() {
 
 export function HelpPage() {
   return <AppShell title="Help & Support"><div className="mx-auto max-w-3xl"><p className="text-xs font-semibold uppercase text-primary">Guide</p><h2 className="mt-1 text-2xl font-bold">Help & Support</h2><div className="mt-5 divide-y divide-border border-y border-border">{[["Where are prototypes saved?", "Prototypes are saved to your account and remain available after refreshing or signing in again."], ["What is sample data?", "The AI Customer Support Assistant includes clearly labeled example conversations and tickets so you can explore the workspace."], ["Are assistant replies generated by a live AI?", "No. The included assistant uses local demonstration templates and clearly labels its replies. No external AI service is claimed."], ["How do I publish a generated website?", "Use ForgeAI's existing build and Deployments pages. Prototype workspaces are separate from generated website projects."]].map(([question, answer]) => <details key={question} className="py-4"><summary className="cursor-pointer font-medium">{question}</summary><p className="mt-2 text-sm text-muted-foreground">{answer}</p></details>)}</div><Button asChild className="mt-5"><Link to="/prototypes"><ArrowLeft /> Back to prototypes</Link></Button></div></AppShell>;
-}
-
-export function PrototypeMissingAction() {
-  return <Button asChild variant="ghost"><Link to="/prototypes"><ExternalLink /> Open prototypes</Link></Button>;
 }

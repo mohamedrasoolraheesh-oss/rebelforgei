@@ -3,13 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
-  CalendarDays,
   Check,
   Copy,
   Eye,
   FilePlus2,
   LifeBuoy,
-  ListFilter,
   MessageSquareText,
   Pencil,
   Plus,
@@ -171,13 +169,17 @@ export function PrototypeCreatePage() {
 
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1.5 text-sm font-medium">{label}{children}</label>; }
 
+function findPrototype(prototypes: readonly PrototypeRow[], prototypeId: string) {
+  return prototypes.find((item) => item.id === prototypeId);
+}
+
 function usePrototype(prototypeId: string) {
   return usePrototypes().prototypes.find((item) => item.id === prototypeId);
 }
 
 export function PrototypeDetailPage({ prototypeId }: { prototypeId: string }) {
   const { prototypes, loading, error, update, duplicate, remove } = usePrototypes();
-  const prototype = usePrototype(prototypeId);
+  const prototype = findPrototype(prototypes, prototypeId);
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   if (loading) return <AppShell title="Prototype"><p role="status">Loading prototype…</p></AppShell>;
@@ -213,7 +215,7 @@ function PrototypeEditor({ prototype, content, onSave }: { prototype: PrototypeR
 
 export function PrototypePreviewPage({ prototypeId }: { prototypeId: string }) {
   const { prototypes, loading, error, update } = usePrototypes();
-  const prototype = usePrototype(prototypeId);
+  const prototype = findPrototype(prototypes, prototypeId);
   const [saving, setSaving] = useState(false);
   if (loading) return <AppShell title="Prototype Preview"><p role="status">Loading saved prototype…</p></AppShell>;
   if (!prototype) return <AppShell title="Prototype Preview"><div className={`${card} p-8`}><h2 className="text-xl font-semibold">Saved prototype unavailable</h2><p className="mt-2 text-sm text-muted-foreground">{error ?? "This prototype is not available in your account."}</p><Button asChild className="mt-4"><Link to="/prototypes">Return to prototypes</Link></Button></div></AppShell>;

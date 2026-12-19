@@ -9,12 +9,7 @@ import {
 } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables, TablesUpdate } from "@/integrations/supabase/types";
-import {
-  makeDemoPrototype,
-  makeNewPrototypeContent,
-  type PrototypeCategory,
-  type PrototypeContent,
-} from "@/lib/prototype-data";
+import { makeNewPrototypeContent, type PrototypeCategory, type PrototypeContent } from "@/lib/prototype-data";
 
 export type PrototypeRow = Tables<"prototypes">;
 type JsonObject = { [key: string]: Json | undefined };
@@ -49,61 +44,19 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const [{ data, error: readError }, { data: profile, error: profileError }] = await Promise.all([
-      supabase
+    try {
+      const { data, error: readError } = await supabase
         .from("prototypes")
         .select("*")
         .eq("user_id", userId)
-        .order("updated_at", { ascending: false }),
-      supabase.from("profiles").select("prototypes_initialized_at").eq("id", userId).maybeSingle(),
-    ]);
-    if (readError) {
-      setError(readError.message);
-      setLoading(false);
-      return;
-    }
-
-    if (profileError) {
-      setError(profileError.message);
-      setLoading(false);
-      return;
-    }
-
-    if (!profile?.prototypes_initialized_at) {
-      let current = data ?? [];
-      if (current.length === 0) {
-        const { error: insertError } = await supabase.from("prototypes").insert(makeDemoPrototype(userId));
-        if (insertError && insertError.code !== "23505") {
-          setError(insertError.message);
-          setLoading(false);
-          return;
-        }
-        const { data: seeded, error: seededError } = await supabase
-          .from("prototypes")
-          .select("*")
-          .eq("user_id", userId)
-          .order("updated_at", { ascending: false });
-        if (seededError) {
-          setError(seededError.message);
-          setLoading(false);
-          return;
-        }
-        current = seeded ?? [];
-      }
-      const { error: markError } = await supabase
-        .from("profiles")
-        .update({ prototypes_initialized_at: new Date().toISOString() })
-        .eq("id", userId);
-      if (markError) {
-        setError(markError.message);
-        setLoading(false);
-        return;
-      }
-      setPrototypes(current);
-    } else {
+        .order("updated_at", { ascending: false });
+      if (readError) throw readError;
       setPrototypes(data ?? []);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Your prototypes could not be loaded.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [userId]);
 
   useEffect(() => {
@@ -118,23 +71,27 @@ export function PrototypeProvider({ userId, children }: { userId: string; childr
       if (!description || description.length > 2000)
         return { ok: false, error: "Enter a description under 2,000 characters." };
       const content = draft.generated_content ?? makeNewPrototypeContent("support-desk");
-      const { data, error: insertError } = await supabase
-        .from("prototypes")
-        .insert({
-          user_id: userId,
-          prototype_name: name,
-          description,
-          category: draft.category,
-          status: draft.status ?? "active",
-          is_demo: false,
-          configuration: draft.configuration ?? { template: content.template },
-          generated_content: content as unknown as NonNullJson,
-        })
-        .select("*")
-        .single();
-      if (insertError || !data) return { ok: false, error: insertError?.message ?? "Could not create prototype." };
-      setPrototypes((current) => [data, ...current]);
-      return { ok: true, prototype: data };
+      try {
+        const { data, error: insertError } = await supabase
+          .from("prototypes")
+          .insert({
+            user_id: userId,
+            prototype_name: name,
+            description,
+            category: draft.category,
+            status: draft.status ?? "active",
+            is_demo: false,
+            configuration: draft.configuration ?? { template: content.template },
+            generated_content: content as unknown as NonNullJson,
+          })
+          .select("*")
+          .single();
+        if (insertError || !data) return { ok: false, error: insertError?.message ?? "Could not create prototype." };
+        setPrototypes((current) => [data, ...current]);
+        return { ok: true, prototype: data };
+      } catch (insertError) {
+        return { ok: false, error: insertError instanceof Error ? insertError.message : "Could not create prototype." };
+      }
     },
     [userId],
   );

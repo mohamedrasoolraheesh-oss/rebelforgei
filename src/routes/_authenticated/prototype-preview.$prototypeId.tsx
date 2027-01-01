@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PrototypePreviewPage } from "@/components/PrototypeWorkspace";
 
-export const Route = createFileRoute("/_authenticated/prototypes/$prototypeId/preview")({
+export const Route = createFileRoute("/_authenticated/prototype-preview/$prototypeId")({
   head: () => ({ meta: [
     { title: "Saved Prototype Preview — ForgeAI" },
     { name: "description", content: "Preview and update the real saved content in your ForgeAI prototype." },

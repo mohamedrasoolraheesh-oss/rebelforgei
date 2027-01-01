@@ -173,10 +173,6 @@ function findPrototype(prototypes: readonly PrototypeRow[], prototypeId: string)
   return prototypes.find((item) => item.id === prototypeId);
 }
 
-function usePrototype(prototypeId: string) {
-  return usePrototypes().prototypes.find((item) => item.id === prototypeId);
-}
-
 export function PrototypeDetailPage({ prototypeId }: { prototypeId: string }) {
   const { prototypes, loading, error, update, duplicate, remove } = usePrototypes();
   const prototype = findPrototype(prototypes, prototypeId);
@@ -224,30 +220,35 @@ export function PrototypePreviewPage({ prototypeId }: { prototypeId: string }) {
     setSaving(true);
     const result = await update(prototype.id, { generated_content: next });
     setSaving(false);
-    if (!result.ok) toast.error("Preview change could not be saved", { description: result.error });
-    else toast.success("Prototype preview saved");
+    if (!result.ok) {
+      toast.error("Preview change could not be saved", { description: result.error });
+      return false;
+    }
+    toast.success("Prototype preview saved");
+    return true;
   };
   const supportTemplate = content.template === "support-desk";
   return <AppShell title={`${prototype.prototype_name} · Preview`}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><Button asChild variant="ghost"><Link to="/prototypes/$prototypeId" params={{ prototypeId: prototype.id }}><ArrowLeft /> Workspace</Link></Button><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{saving ? "Saving…" : "Saved preview"}</span><Button asChild variant="outline"><Link to="/prototypes/$prototypeId" params={{ prototypeId: prototype.id }}><Pencil /> Edit prototype</Link></Button></div></div>
     <div className="mb-5"><p className="text-xs font-semibold uppercase text-primary">{prototype.category}{prototype.is_demo ? " · SAMPLE DATA" : ""}</p><h2 className="mt-1 text-2xl font-bold">{prototype.prototype_name}</h2><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{prototype.description}</p></div>
     <section className={`${card} overflow-hidden`} aria-label="Saved prototype preview"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4"><div><h3 className="font-semibold">{supportTemplate ? "Support desk" : content.template.replaceAll("-", " ")}</h3><p className="text-xs text-muted-foreground">Interactive preview of the saved prototype content</p></div>{prototype.is_demo && <span className="rounded-sm bg-warning/10 px-2 py-1 text-xs text-warning">Demonstration data</span>}</div>
-      {supportTemplate ? <SupportDashboard prototype={prototype} content={content} onContentChange={(next) => void saveSupportChange(next)} /> : <TemplatePreview prototype={prototype} content={content} onRequirementsChange={(requirements) => void saveSupportChange({ ...content, requirements })} />}
+      {supportTemplate ? <SupportDashboard prototype={prototype} content={content} onContentChange={saveSupportChange} /> : <TemplatePreview prototype={prototype} content={content} onRequirementsChange={(requirements) => saveSupportChange({ ...content, requirements })} />}
     </section>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Last modified {new Date(prototype.updated_at).toLocaleString()}</span><span>Changes made in this preview are saved to this prototype.</span></div>
   </AppShell>;
 }
 
-function TemplatePreview({ prototype, content, onRequirementsChange }: { prototype: PrototypeRow; content: PrototypeContent; onRequirementsChange: (value: string) => void }) {
+function TemplatePreview({ prototype, content, onRequirementsChange }: { prototype: PrototypeRow; content: PrototypeContent; onRequirementsChange: (value: string) => Promise<boolean> }) {
   const [requirements, setRequirements] = useState(content.requirements);
   const [saved, setSaved] = useState(content.requirements);
   const [selectedFeature, setSelectedFeature] = useState(content.features[0] ?? "Workspace overview");
   const features = content.features.length ? content.features : ["Workspace overview", "Project requirements", "Settings"];
-  const handleSave = (event: FormEvent) => { event.preventDefault(); onRequirementsChange(requirements); setSaved(requirements); };
-  return <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(240px,0.7fr)]"><div className="space-y-4"><div className="rounded-lg border border-border bg-background p-5"><p className="text-xs font-semibold uppercase text-primary">{prototype.category}</p><h4 className="mt-2 text-xl font-semibold">{prototype.prototype_name}</h4><p className="mt-2 text-sm text-muted-foreground">{prototype.description}</p></div><div className="grid gap-3 sm:grid-cols-2">{features.map((feature) => <button key={feature} type="button" onClick={() => setSelectedFeature(feature)} className={`min-h-20 rounded-lg border p-4 text-left text-sm font-medium ${selectedFeature === feature ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-secondary"}`}><span className="flex items-center justify-between gap-2">{feature}{selectedFeature === feature && <Check className="size-4 text-primary" />}</span><span className="mt-2 block text-xs font-normal text-muted-foreground">Open this saved workflow section</span></button>)}</div><div className="rounded-lg border border-border bg-background p-4"><p className="text-xs font-semibold uppercase text-muted-foreground">Selected section</p><p className="mt-1 font-medium">{selectedFeature}</p><p className="mt-1 text-sm text-muted-foreground">This interactive preview is driven by the selected template and saved project requirements.</p></div></div><aside className="space-y-4"><div className="rounded-lg border border-border bg-background p-4"><h4 className="font-semibold">Prototype configuration</h4><p className="mt-2 text-sm text-muted-foreground">Template: {content.template.replaceAll("-", " ")}</p><p className="mt-1 text-sm text-muted-foreground">Status: {prototype.status}</p><p className="mt-1 text-sm text-muted-foreground">Mode: {prototype.is_demo ? "Demonstration" : "Template-generated"}</p></div><form onSubmit={handleSave} className="rounded-lg border border-border bg-background p-4"><label htmlFor="preview-requirements" className="text-sm font-semibold">Project requirements</label><textarea id="preview-requirements" value={requirements} onChange={(event) => { setRequirements(event.target.value); setSaved(""); }} maxLength={4000} rows={5} placeholder="Describe the important screens, workflows, and interactions." className="mt-2 min-h-28 w-full rounded-md border border-input bg-card p-3 text-sm" /><Button type="submit" className="mt-3" disabled={requirements === saved}><Check /> Save requirements</Button></form></aside></div>;
+  const [saving, setSaving] = useState(false);
+  const handleSave = async (event: FormEvent) => { event.preventDefault(); setSaving(true); const didSave = await onRequirementsChange(requirements); setSaving(false); if (didSave) setSaved(requirements); };
+  return <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(240px,0.7fr)]"><div className="space-y-4"><div className="rounded-lg border border-border bg-background p-5"><p className="text-xs font-semibold uppercase text-primary">{prototype.category}</p><h4 className="mt-2 text-xl font-semibold">{prototype.prototype_name}</h4><p className="mt-2 text-sm text-muted-foreground">{prototype.description}</p></div><div className="grid gap-3 sm:grid-cols-2">{features.map((feature) => <button key={feature} type="button" onClick={() => setSelectedFeature(feature)} className={`min-h-20 rounded-lg border p-4 text-left text-sm font-medium ${selectedFeature === feature ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-secondary"}`}><span className="flex items-center justify-between gap-2">{feature}{selectedFeature === feature && <Check className="size-4 text-primary" />}</span><span className="mt-2 block text-xs font-normal text-muted-foreground">Open this saved workflow section</span></button>)}</div><div className="rounded-lg border border-border bg-background p-4"><p className="text-xs font-semibold uppercase text-muted-foreground">Selected section</p><p className="mt-1 font-medium">{selectedFeature}</p><p className="mt-1 text-sm text-muted-foreground">This interactive preview is driven by the selected template and saved project requirements.</p></div></div><aside className="space-y-4"><div className="rounded-lg border border-border bg-background p-4"><h4 className="font-semibold">Prototype configuration</h4><p className="mt-2 text-sm text-muted-foreground">Template: {content.template.replaceAll("-", " ")}</p><p className="mt-1 text-sm text-muted-foreground">Status: {prototype.status}</p><p className="mt-1 text-sm text-muted-foreground">Mode: {prototype.is_demo ? "Demonstration" : "Template-generated"}</p></div><form onSubmit={(event) => void handleSave(event)} className="rounded-lg border border-border bg-background p-4"><label htmlFor="preview-requirements" className="text-sm font-semibold">Project requirements</label><textarea id="preview-requirements" value={requirements} onChange={(event) => { setRequirements(event.target.value); setSaved(content.requirements); }} maxLength={4000} rows={5} placeholder="Describe the important screens, workflows, and interactions." className="mt-2 min-h-28 w-full rounded-md border border-input bg-card p-3 text-sm" /><Button type="submit" className="mt-3" disabled={requirements === saved || saving}>{saving ? "Saving…" : <><Check /> Save requirements</>}</Button></form></aside></div>;
 }
 
-function SupportDashboard({ prototype, content, onContentChange }: { prototype: PrototypeRow; content: PrototypeContent; onContentChange: (content: PrototypeContent) => void }) {
+function SupportDashboard({ prototype, content, onContentChange }: { prototype: PrototypeRow; content: PrototypeContent; onContentChange: (content: PrototypeContent) => Promise<boolean> | void }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selected, setSelected] = useState(content.conversations[0]?.id ?? "");
@@ -256,14 +257,19 @@ function SupportDashboard({ prototype, content, onContentChange }: { prototype: 
   const conversations = content.conversations.filter((conversation) => `${conversation.customer} ${conversation.subject} ${conversation.email}`.toLowerCase().includes(search.trim().toLowerCase()));
   const tickets = content.tickets.filter((ticket) => (status === "all" || ticket.status === status) && `${ticket.subject} ${ticket.customer}`.toLowerCase().includes(search.trim().toLowerCase()));
   const active = content.conversations.find((conversation) => conversation.id === selected);
-  const setTicketStatus = (id: string, next: TicketStatus) => onContentChange({ ...content, tickets: content.tickets.map((ticket) => ticket.id === id ? { ...ticket, status: next } : ticket) });
+  const setTicketStatus = async (id: string, next: TicketStatus) => {
+    const saved = await onContentChange({ ...content, tickets: content.tickets.map((ticket) => ticket.id === id ? { ...ticket, status: next } : ticket) });
+    if (saved === false) toast.error("Ticket status was not saved. Please try again.");
+  };
   const sendMessage = (event: FormEvent) => {
     event.preventDefault();
     const message = input.trim();
     if (!message) return;
     const conversation: PrototypeConversation = active ? { ...active, messages: [...active.messages, { role: "customer", body: message, at: "now" }, { role: "agent", body: demoReply(message), at: "now" }] } : { id: crypto.randomUUID(), customer: "You", email: "sample@example.test", subject: message.slice(0, 64), channel: "Demo", messages: [{ role: "customer", body: message, at: "now" }, { role: "agent", body: demoReply(message), at: "now" }] };
     const next = active ? content.conversations.map((item) => item.id === active.id ? conversation : item) : [conversation, ...content.conversations];
-    onContentChange({ ...content, conversations: next });
+    void Promise.resolve(onContentChange({ ...content, conversations: next })).then((saved) => {
+      if (saved === false) toast.error("Your message was not saved. Please try again.");
+    });
     setSelected(conversation.id);
     setInput("");
   };

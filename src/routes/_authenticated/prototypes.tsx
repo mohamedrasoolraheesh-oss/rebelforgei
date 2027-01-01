@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PrototypesPage } from "@/components/PrototypeWorkspace";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/prototypes")({
   head: () => ({
@@ -12,5 +11,5 @@ export const Route = createFileRoute("/_authenticated/prototypes")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: PrototypesPage,
+  component: () => <Outlet />,
 });
